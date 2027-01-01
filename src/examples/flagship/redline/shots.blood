@@ -54,10 +54,10 @@ pub fn camera_at(t: f32, shutter_s: f32, closed: bool) -> bloodshot.Camera3D {
         stop = 2.8
         amp = 0.0025
     } else if t < 4.2 {
-        // S2: rear wheel, launch. From the oncoming lane, low, on the
-        // near rear tire; the car explodes past.
-        eye = bloodshot.v3(-0.4, 0.42, -3.6)
-        target = bloodshot.v3(-1.45, 0.33, 1.17)
+        // S2: rear wheel, launch. Low in the oncoming lane, panning with the
+        // rear tire as the car explodes away (a whip, never an empty frame).
+        eye = bloodshot.v3(0.3, 0.42, -3.8)
+        target = bloodshot.v3(hero_x(wt) - 1.35, 0.35, hero_z(wt) - 0.85)
         focal = 0.045
         stop = 2.8
         amp = 0.006

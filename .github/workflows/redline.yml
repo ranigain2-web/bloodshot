@@ -32,6 +32,11 @@ on:
         required: false
         default: "960"
         type: string
+      stills_height:
+        description: "Preview stills height"
+        required: false
+        default: "540"
+        type: string
       stills_frames:
         description: "Preview frames (comma separated)"
         required: false
@@ -181,7 +186,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x redline
-          BLOODSHOT_SPP=${{ inputs.spp }} ./redline --size ${{ inputs.stills_width }}x540 --scale 1 \
+          BLOODSHOT_SPP=${{ inputs.spp }} ./redline --size ${{ inputs.stills_width }}x${{ inputs.stills_height }} --scale 1 \
             --stills target/stills --at ${{ inputs.stills_frames }} --no-audio --json
 
       - name: Upload stills
