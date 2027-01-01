@@ -76,9 +76,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/blood-cache
-          key: redline-bloodcache-${{ hashFiles('src/linux/**', 'src/mac/**', 'src/shading/**', 'src/core/**', 'src/geometry/**', 'pkg/**', 'workspace.blood', 'scripts/BLOOD_SHA') }}-${{ runner.os }}
+          key: redline-bloodcache-v2-${{ hashFiles('src/linux/**', 'src/mac/**', 'src/shading/**', 'src/core/**', 'src/geometry/**', 'pkg/**', 'workspace.blood', 'scripts/BLOOD_SHA') }}-${{ runner.os }}
           restore-keys: |
-            redline-bloodcache-
+            redline-bloodcache-v2-
 
       - name: Install pinned Blood toolchain and pkg/
         env:
