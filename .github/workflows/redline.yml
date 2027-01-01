@@ -186,7 +186,7 @@ jobs:
   render:
     name: Render shard ${{ matrix.shard }}
     needs: build
-    if: ${{ (inputs.mode == 'render' || inputs.mode == 'all') && matrix.shard < fromJSON(inputs.shards) }}
+    if: ${{ inputs.mode == 'render' || inputs.mode == 'all' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
@@ -196,6 +196,7 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - name: Install FFmpeg 8.1 runtime libs
+        if: ${{ matrix.shard < fromJSON(inputs.shards) }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ffmpeg"
@@ -208,12 +209,14 @@ jobs:
           sudo ldconfig
 
       - name: Download film binary
+        if: ${{ matrix.shard < fromJSON(inputs.shards) }}
         uses: actions/download-artifact@v4
         with:
           name: redline-bin
           path: .
 
       - name: Compute this shard's frame range
+        if: ${{ matrix.shard < fromJSON(inputs.shards) }}
         id: range
         run: |
           set -euo pipefail
@@ -228,6 +231,7 @@ jobs:
           echo "frames=$frames" >> "$GITHUB_OUTPUT"
 
       - name: Render frames
+        if: ${{ matrix.shard < fromJSON(inputs.shards) }}
         timeout-minutes: 330
         run: |
           set -euo pipefail
@@ -239,6 +243,7 @@ jobs:
           ls target/shard | wc -l
 
       - name: Upload shard
+        if: ${{ matrix.shard < fromJSON(inputs.shards) }}
         uses: actions/upload-artifact@v4
         with:
           name: redline-shard-${{ matrix.shard }}
