@@ -25,6 +25,7 @@ pub struct Redline {
     pub hero: CarKit
     pub hunter: CarKit
     pub sedan_bodies: [bloodshot.MeshId; 3]
+    pub car_shadow: bloodshot.MeshId
     pub sedan_wheels: bloodshot.MeshId
     pub sedan_glass: bloodshot.MeshId
     pub sedan_head: bloodshot.MeshId
@@ -46,6 +47,7 @@ pub struct Paints {
     pub building: bloodshot.Material3D
     pub win_lit: bloodshot.Material3D
     pub win_cool: bloodshot.Material3D
+    pub win_dim: bloodshot.Material3D
     pub win_dark: bloodshot.Material3D
     pub sign: bloodshot.Material3D
     pub pole: bloodshot.Material3D
@@ -64,6 +66,7 @@ pub struct Paints {
     pub rim: bloodshot.Material3D
     pub head: bloodshot.Material3D
     pub tail: bloodshot.Material3D
+    pub shadow: bloodshot.Material3D
     pub hero_glow: bloodshot.Material3D
     pub hunter_paint: bloodshot.Material3D
     pub hunter_glow: bloodshot.Material3D
@@ -78,17 +81,18 @@ pub struct Paints {
 
 pub fn paints() -> Paints {
     Paints {
-        road: bloodshot.Material3D { albedo: v(0.035, 0.038, 0.043), roughness: 0.42, wetness: 0.5 }
+        road: bloodshot.Material3D { albedo: v(0.030, 0.033, 0.038), roughness: 0.50, wetness: 0.42 }
         sidewalk: bloodshot.Material3D { albedo: v(0.16, 0.16, 0.17), roughness: 0.65, wetness: 0.35 }
-        marks_white: bloodshot.Material3D { albedo: v(0.62, 0.62, 0.58), roughness: 0.35, wetness: 0.3 }
+        marks_white: bloodshot.Material3D { albedo: v(0.50, 0.50, 0.46), roughness: 0.4, wetness: 0.3 }
         marks_yellow: bloodshot.Material3D { albedo: v(0.62, 0.45, 0.10), roughness: 0.35, wetness: 0.3 }
         building: bloodshot.Material3D { albedo: v(0.05, 0.052, 0.058), roughness: 0.75 }
-        win_lit: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(1.0, 0.70, 0.38).mul(3.0) }
-        win_cool: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(0.55, 0.70, 1.0).mul(1.6) }
+        win_lit: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(1.0, 0.70, 0.38).mul(4.5) }
+        win_cool: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(0.55, 0.70, 1.0).mul(2.4) }
+        win_dim: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(1.0, 0.72, 0.42).mul(1.3) }
         win_dark: bloodshot.Material3D { albedo: v(0.03, 0.035, 0.045), roughness: 0.15, metallic: 0.2 }
-        sign: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.02), emission: v(1.0, 0.2, 0.75).mul(6.0) }
+        sign: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.02), emission: v(1.0, 0.2, 0.75).mul(9.0) }
         pole: bloodshot.Material3D { albedo: v(0.09, 0.09, 0.10), roughness: 0.5, metallic: 0.4 }
-        lamp_head: bloodshot.Material3D { albedo: v(0.01, 0.01, 0.01), emission: bloodshot.kelvin_to_rgb(2080.0).mul(22.0) }
+        lamp_head: bloodshot.Material3D { albedo: v(0.01, 0.01, 0.01), emission: bloodshot.kelvin_to_rgb(2080.0).mul(30.0) }
         rail: bloodshot.Material3D { albedo: v(0.42, 0.42, 0.44), roughness: 0.30, metallic: 0.85 }
         sleeper: bloodshot.Material3D { albedo: v(0.10, 0.08, 0.06), roughness: 0.9 }
         post: bloodshot.Material3D { albedo: v(0.55, 0.55, 0.56), roughness: 0.6 }
@@ -110,14 +114,15 @@ pub fn paints() -> Paints {
         }
         tire: bloodshot.Material3D { albedo: v(0.015, 0.015, 0.016), roughness: 0.85 }
         rim: bloodshot.Material3D { albedo: v(0.55, 0.56, 0.58), roughness: 0.22, metallic: 0.9 }
-        head: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.02), emission: v(1.0, 0.97, 0.90).mul(20.0) }
-        tail: bloodshot.Material3D { albedo: v(0.02, 0.01, 0.01), emission: v(1.0, 0.03, 0.01).mul(18.0) }
-        hero_glow: bloodshot.Material3D { albedo: v(0.02, 0.01, 0.0), emission: v(1.0, 0.5, 0.1).mul(7.0) }
+        head: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.02), emission: v(1.0, 0.97, 0.90).mul(40.0) }
+        tail: bloodshot.Material3D { albedo: v(0.02, 0.01, 0.01), emission: v(1.0, 0.03, 0.01).mul(40.0) }
+        shadow: bloodshot.Material3D { albedo: v(0.002, 0.002, 0.002), roughness: 1.0 }
+        hero_glow: bloodshot.Material3D { albedo: v(0.02, 0.01, 0.0), emission: v(1.0, 0.5, 0.1).mul(9.0) }
         hunter_paint: bloodshot.Material3D {
             albedo: v(0.020, 0.021, 0.026), roughness: 0.28, metallic: 0.5
             clearcoat: 1.0, coat_roughness: 0.08
         }
-        hunter_glow: bloodshot.Material3D { albedo: v(0.0, 0.01, 0.02), emission: v(0.15, 0.45, 1.0).mul(6.0) }
+        hunter_glow: bloodshot.Material3D { albedo: v(0.0, 0.01, 0.02), emission: v(0.15, 0.45, 1.0).mul(8.0) }
         hunter_stripe: bloodshot.Material3D { albedo: v(0.30, 0.31, 0.33), roughness: 0.25, metallic: 0.7 }
         sedans: [
             bloodshot.Material3D { albedo: v(0.35, 0.36, 0.38), roughness: 0.30, metallic: 0.7 }
@@ -131,7 +136,7 @@ pub fn paints() -> Paints {
             bloodshot.Material3D { albedo: v(0.12, 0.22, 0.44), roughness: 0.55, weathering: 0.3 }
         ]
         water: bloodshot.Material3D { albedo: v(0.55, 0.60, 0.65), roughness: 0.12 }
-        spark: bloodshot.Material3D { albedo: v(0.0, 0.0, 0.0), emission: v(1.0, 1.0, 1.0).mul(28.0) }
+        spark: bloodshot.Material3D { albedo: v(0.0, 0.0, 0.0), emission: v(1.0, 1.0, 1.0).mul(40.0) }
         steam: bloodshot.Material3D { albedo: v(0.6, 0.58, 0.56), roughness: 0.9 }
     }
 }
@@ -178,6 +183,7 @@ pub fn build_rig() -> (Redline, bloodshot.Geometry3D) needs { std.sys.Stdio } fa
         add_checked("sedan1", mut g, sedan(1u32))
         add_checked("sedan2", mut g, sedan(2u32))
     ]
+    let car_shadow = add_checked("car_shadow", mut g, car_shadow())
     let sedan_wheels = add_checked("sedan_wheels", mut g, sedan_wheels())
     let sedan_glass = add_checked("sedan_glass", mut g, sedan_glass())
     let sedan_head = add_checked("sedan_head", mut g, sedan_head_lights())
@@ -186,7 +192,7 @@ pub fn build_rig() -> (Redline, bloodshot.Geometry3D) needs { std.sys.Stdio } fa
     let wagon = add_checked("wagon", mut g, wagon())
     let wagon_markers = add_checked("wagon_markers", mut g, wagon_markers())
     (Redline {
-        world, hero, hunter, sedan_bodies, sedan_wheels, sedan_glass, sedan_head, sedan_tail,
+        world, hero, hunter, sedan_bodies, car_shadow, sedan_wheels, sedan_glass, sedan_head, sedan_tail,
         loco, wagon, wagon_markers
     }, g)
 }
@@ -198,16 +204,16 @@ pub fn trace_at(wt: f32, frame: u64) -> bloodshot.Trace3D {
         temporal: .Some(bloodshot.Temporal3D { frame, history: 10u32, spatial_passes: 3u32 })
         denoise_passes: 6u32, coverage_filter: 0.80
         firefly_limit: 10.0, filter_glossy: 0.8
-        environment: v(0.020, 0.024, 0.036)
+        environment: v(0.008, 0.010, 0.018)
         fog: bloodshot.Fog {
             density: 0.0035, height_falloff: 0.06, base_y: 0.0
             start_m: 8.0, max_opacity: 0.5, color: v(0.04, 0.05, 0.08)
             sky_distance_m: 200.0, anisotropy: 0.3
         }
         air: bloodshot.Air3D {
-            sigma_s: 0.007, sigma_a: 0.002, g: 0.6
+            sigma_s: 0.006, sigma_a: 0.002, g: 0.6
             distance: 55.0, steps: 16u32
-            variation: 0.0, frequency: 0.08, time_s: wt
+            variation: 0.35, frequency: 0.08, time_s: wt
         }
     }
 }
@@ -230,12 +236,12 @@ impl bloodshot.Painter for Redline {
             let w = r.world
 
             // --- cool city-sky fill, keeps silhouettes readable ---
-            stage.scene3d.directional(w.rail, v(-0.25, -0.55, -0.2).unit(), 14.0, v(0.22, 0.26, 0.34))
+            stage.scene3d.directional(w.rail, v(-0.25, -0.55, -0.2).unit(), 14.0, v(0.10, 0.12, 0.16))
             // --- sodium lamps ---
             for lamp in w.lamps {
                 stage.scene3d.point_light(w.rail, bloodshot.PointLight3D {
                     position: v(lamp.x, 6.42, lamp.z)
-                    intensity: bloodshot.kelvin_to_rgb(2080.0).mul(260.0)
+                    intensity: bloodshot.kelvin_to_rgb(2080.0).mul(300.0)
                     softening2: 6.0
                     radius: 0.28
                 })
@@ -250,13 +256,13 @@ impl bloodshot.Painter for Redline {
             stage.scene3d.spot(w.rail, hunter_light_at(hue, hua).irradiance_at_aim(v(4.0, 4.4, 5.2)))
             stage.scene3d.point_light(w.rail, bloodshot.PointLight3D {
                 position: v(hero_x(wt), 0.10, hero_z(wt))
-                intensity: v(2.2, 1.1, 0.22).mul(on)
-                softening2: 0.35, radius: 0.05
+                intensity: v(1.6, 0.8, 0.16).mul(on)
+                softening2: 0.6, radius: 0.05
             })
             stage.scene3d.point_light(w.rail, bloodshot.PointLight3D {
                 position: v(hunter_x(wt), 0.10, hunter_z(wt))
-                intensity: v(0.30, 0.90, 2.0)
-                softening2: 0.35, radius: 0.05
+                intensity: v(0.22, 0.66, 1.5)
+                softening2: 0.6, radius: 0.05
             })
             // --- mobile key lights: a lamp between the camera and each car,
             // so the camera-facing side always reads against the dark road.
@@ -330,6 +336,7 @@ impl bloodshot.Painter for Redline {
             stage.scene3d.instance(w.buildings, road_t, p.building)
             stage.scene3d.instance(w.windows_lit, road_t, p.win_lit)
             stage.scene3d.instance(w.windows_cool, road_t, p.win_cool)
+            stage.scene3d.instance(w.windows_dim, road_t, p.win_dim)
             stage.scene3d.instance(w.windows_dark, road_t, p.win_dark)
             stage.scene3d.instance(w.signs, road_t, p.sign)
             stage.scene3d.instance(w.lamp_poles, road_t, p.pole)
@@ -374,9 +381,11 @@ impl bloodshot.Painter for Redline {
             if sparks.data.len() > 0 { stage.scene3d.sphere_cloud(sparks, bloodshot.Transform3D {}, p.spark) }
 
             stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
-                agx_ocio: true, log_contrast: 1.06
-                bloom_threshold: 1.30, bloom_intensity: 0.10, bloom_radius_px: 14.0
-                vignette: 0.20, grain: 0.12
+                agx_ocio: true, log_contrast: 1.20, exposure_ev: 0.15
+                bloom_threshold: 1.05, bloom_intensity: 0.14, bloom_radius_px: 18.0
+                halation_intensity: 0.35, halation_threshold: 0.85
+                ca_px: 1.2, anamorphic_stretch: 0.25
+                vignette: 0.28, grain: 0.06
             }.with_grain_frame(sample.frame, 0u64))
         }
     }
@@ -430,6 +439,7 @@ pub fn draw_traffic(mut s: bloodshot.Scene3D, r: Redline, p: Paints, wt: f32, sh
         let pose = car_pose(x, c.z, heading, 0.0, 0.0)
         let close = car_pose(x + dx, c.z, heading, 0.0, 0.0)
         let body = p.sedans[c.body]
+        s.moving_instance(r.car_shadow, car_pose(x, 0.0, heading, 0.0, 0.0), car_pose(x + dx, 0.0, heading, 0.0, 0.0), p.shadow)
         s.moving_instance(r.sedan_bodies[c.body], pose, close, body)
         s.moving_instance(r.sedan_wheels, pose, close, p.tire)
         s.moving_instance(r.sedan_glass, pose, close, p.glass)
@@ -456,6 +466,9 @@ pub fn draw_car(
     let z2 = z - hero_speed(wt) * std.f32.sin(heading) * sh
     let close = car_pose(x2, z2, heading, pitch, roll)
     let paint = if is_hero { p.hero_paint } else { p.hunter_paint }
+    let shadow_pose = car_pose(x, 0.0, heading, 0.0, 0.0)
+    let shadow_close = car_pose(x2, 0.0, heading, 0.0, 0.0)
+    s.moving_instance(r.car_shadow, shadow_pose, shadow_close, p.shadow)
     s.moving_instance(kit.body, pose, close, paint)
     s.moving_instance(kit.glass, pose, close, p.glass)
     if is_hero {

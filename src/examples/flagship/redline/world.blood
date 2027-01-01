@@ -11,6 +11,7 @@ pub struct World {
     pub buildings: bloodshot.MeshId
     pub windows_lit: bloodshot.MeshId
     pub windows_cool: bloodshot.MeshId
+    pub windows_dim: bloodshot.MeshId
     pub windows_dark: bloodshot.MeshId
     pub signs: bloodshot.MeshId
     pub lamp_poles: bloodshot.MeshId
@@ -44,7 +45,7 @@ pub fn build_world(mut g: bloodshot.Geometry3D) -> World fails { bloodshot.Error
     let sidewalk = g.add(sidewalk_mesh())
     let marks_white = g.add(white_marks())
     let marks_yellow = g.add(yellow_marks())
-    let (buildings, windows_lit, windows_cool, windows_dark) = city_blocks(mut g)?
+    let (buildings, windows_lit, windows_cool, windows_dim, windows_dark) = city_blocks(mut g)?
     let signs = g.add(neon_signs())
     let lamp_poles = g.add(lamp_poles_mesh())
     let lamp_heads = g.add(lamp_heads_mesh())
@@ -57,7 +58,7 @@ pub fn build_world(mut g: bloodshot.Geometry3D) -> World fails { bloodshot.Error
     let flatbed = g.add(flatbed())
     let cones = g.add(cone_mesh())
     World {
-        road, sidewalk, marks_white, marks_yellow, buildings, windows_lit, windows_cool, windows_dark,
+        road, sidewalk, marks_white, marks_yellow, buildings, windows_lit, windows_cool, windows_dim, windows_dark,
         signs, lamp_poles, lamp_heads, rail, sleepers, gate_posts, gate_bars,
         flasher_housings, guardrail, flatbed, cones, lamps: lamp_positions()
     }
@@ -99,10 +100,11 @@ pub fn yellow_marks() -> bloodshot.Mesh3D {
 /// The rail corridor keeps a gap around the crossing.
 /// ------------------------------------------------------------------
 pub fn city_blocks(mut g: bloodshot.Geometry3D)
-    -> (bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId) fails { bloodshot.Error } {
+    -> (bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId) fails { bloodshot.Error } {
     let boxes = bloodshot.Mesh3D {}
     let lit = bloodshot.Mesh3D {}
     let cool = bloodshot.Mesh3D {}
+    let dim = bloodshot.Mesh3D {}
     let dark = bloodshot.Mesh3D {}
     let cx = crossing_x()
     for side in [-1.0f32, 1.0] {
@@ -119,28 +121,49 @@ pub fn city_blocks(mut g: bloodshot.Geometry3D)
             let near_rail = x + w > cx - 45.0 && x < cx + 45.0
             if !near_rail {
                 boxes.push_box(lo, hi, 1.0)
+                // Ground-floor storefronts: one or two tall lobby lights.
+                let zw0 = (11.0 - 0.06) * side
+                let n0 = bloodshot.v3(0.0, 0.0, -side)
+                let lx = x + 1.5 + hash01(i + 404u64) * (w - 5.0)
+                let lw = 2.6 + hash01(i + 505u64) * 1.6
+                let lc = [
+                    bloodshot.v3(lx, 0.25, zw0)
+                    bloodshot.v3(lx + lw, 0.25, zw0)
+                    bloodshot.v3(lx + lw, 2.45, zw0)
+                    bloodshot.v3(lx, 2.45, zw0)
+                ]
+                let lu = [
+                    bloodshot.UV3D { u: 0.0, v: 0.0 }, bloodshot.UV3D { u: 1.0, v: 0.0 }
+                    bloodshot.UV3D { u: 1.0, v: 1.0 }, bloodshot.UV3D { u: 0.0, v: 1.0 }
+                ]
+                lit.push_quad_uv(lc, lu, n0)
                 // Windows on the road-facing wall.
                 let zw = (11.0 - 0.06) * side
                 let wy = 3.2
                 while wy < h - 1.4 {
                     let wx = x + 1.2
-                    while wx < x + w - 1.8 {
+                    while wx + 1.8 < x + w - 0.7 {
                         let roll = hash01(i * 131u64 + wx.to_u64() * 17u64 + wy.to_u64() * 911u64)
-                        let litwin = roll < 0.26
-                        let coolwin = roll >= 0.26 && roll < 0.48
                         let n = bloodshot.v3(0.0, 0.0, -side)
-                        let corners = [
-                            bloodshot.v3(wx, wy, zw)
-                            bloodshot.v3(wx + 1.7, wy, zw)
-                            bloodshot.v3(wx + 1.7, wy + 1.9, zw)
-                            bloodshot.v3(wx, wy + 1.9, zw)
-                        ]
+                        let zw2 = zw
+                        let split = roll >= 0.50 && roll < 0.62
+                        let litwin = roll < 0.26
+                        let coolwin = roll >= 0.26 && roll < 0.44
+                        let dimwin = roll >= 0.44 && roll < 0.50
                         let uvs = [
                             bloodshot.UV3D { u: 0.0, v: 0.0 }, bloodshot.UV3D { u: 1.0, v: 0.0 }
                             bloodshot.UV3D { u: 1.0, v: 1.0 }, bloodshot.UV3D { u: 0.0, v: 1.0 }
                         ]
+                        let h_lo: f32 = if split { 0.66 } else { 0.0 }
+                        let corners = [
+                            bloodshot.v3(wx, wy + h_lo, zw2)
+                            bloodshot.v3(wx + 1.7, wy + h_lo, zw2)
+                            bloodshot.v3(wx + 1.7, wy + 1.9, zw2)
+                            bloodshot.v3(wx, wy + 1.9, zw2)
+                        ]
                         if litwin { lit.push_quad_uv(corners, uvs, n) }
                         else if coolwin { cool.push_quad_uv(corners, uvs, n) }
+                        else if dimwin || split { dim.push_quad_uv(corners, uvs, n) }
                         else { dark.push_quad_uv(corners, uvs, n) }
                         wx += 3.8
                     }
@@ -154,8 +177,9 @@ pub fn city_blocks(mut g: bloodshot.Geometry3D)
     let b = g.add(boxes)
     let l = g.add(lit)
     let c = g.add(cool)
+    let dm = g.add(dim)
     let d = g.add(dark)
-    (b, l, c, d)
+    (b, l, c, dm, d)
 }
 
 /// A handful of neon signs on the facades (magenta, cyan, amber quads).

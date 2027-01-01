@@ -156,6 +156,19 @@ pub fn sedan_glass() -> bloodshot.Mesh3D {
     })
 }
 
+/// Contact-shadow decal under each car (grounds it on the wet asphalt).
+pub fn car_shadow() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let n = bloodshot.v3(0.0, 1.0, 0.0)
+    m.push_quad([
+        bloodshot.v3(-2.6, 0.0, -1.15)
+        bloodshot.v3(2.6, 0.0, -1.15)
+        bloodshot.v3(2.6, 0.0, 1.15)
+        bloodshot.v3(-2.6, 0.0, 1.15)
+    ], bloodshot.UV3D { u: 0.0, v: 0.0 }, bloodshot.UV3D { u: 1.0, v: 1.0 })
+    m
+}
+
 /// Underglow bar hugging the rocker panels.
 pub fn underglow_bar() -> bloodshot.Mesh3D {
     let m = bloodshot.Mesh3D {}

@@ -191,6 +191,7 @@ pub fn traffic() -> Vec<TrafficCar> {
     t.push(TrafficCar { z: -1.9, v: -17.0, x0: 700.0, body: 0u32 })
     t.push(TrafficCar { z: -5.6, v: -21.0, x0: 800.0, body: 1u32 })
     t.push(TrafficCar { z: 5.6, v: 18.0, x0: 740.0, body: 2u32 })    // ahead of the escape
+    t.push(TrafficCar { z: -5.6, v: -20.0, x0: 30.0, body: 1u32 })   // passes the stage at 1.5s
     t
 }
 

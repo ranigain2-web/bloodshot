@@ -7,7 +7,7 @@ namespace bloodshot.redline
 pub fn launch_spray(wt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
     let c = bloodshot.SphereCloud3D {}
     if wt < 3.32 || wt > 4.75 { return c }
-    let n = 420u64
+    let n = 700u64
     for i in 0..n {
         let birth = 3.36 + hash01(i * 7u64) * 1.15
         let age = wt - birth
@@ -22,14 +22,14 @@ pub fn launch_spray(wt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
         let y = 0.16 + vy * age - 4.9 * age * age
         if y < 0.02 { continue }
         let z = bz + vz * age
-        let r = 0.020 + hash01(i * 29u64) * 0.038 * (1.0 - age)
+        let r = 0.012 + hash01(i * 29u64) * 0.030 * (1.0 - age)
         let vy2 = vy - 9.8 * age
         c.push_droplet(bloodshot.Droplet {
             position: bloodshot.v3(x, y, z)
             velocity: bloodshot.v3(vx, vy2, vz).mul(shutter_s)
             stretch: 3.0
             radius: r
-            tint: bloodshot.v3(0.24, 0.26, 0.30)
+            tint: bloodshot.v3(0.19, 0.20, 0.23)
         })
     }
     c
@@ -39,7 +39,7 @@ pub fn launch_spray(wt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
 pub fn drift_spray(wt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
     let c = bloodshot.SphereCloud3D {}
     if wt < 12.3 || wt > 13.85 { return c }
-    let n = 480u64
+    let n = 760u64
     for i in 0..n {
         let birth = 12.36 + hash01(i * 11u64) * 1.15
         let age = wt - birth
@@ -54,13 +54,13 @@ pub fn drift_spray(wt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
         let y = 0.14 + vy * age - 4.9 * age * age
         if y < 0.02 { continue }
         let z = bz + vz * age
-        let r = 0.022 + hash01(i * 43u64) * 0.040 * (1.0 - age)
+        let r = 0.014 + hash01(i * 43u64) * 0.034 * (1.0 - age)
         c.push_droplet(bloodshot.Droplet {
             position: bloodshot.v3(x, y, z)
             velocity: bloodshot.v3(vx, vy - 9.8 * age, vz).mul(shutter_s)
             stretch: 3.5
             radius: r
-            tint: bloodshot.v3(0.25, 0.27, 0.31)
+            tint: bloodshot.v3(0.20, 0.21, 0.24)
         })
     }
     c
@@ -71,7 +71,7 @@ pub fn drift_spray(wt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
 pub fn rail_sparks(wt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
     let c = bloodshot.SphereCloud3D {}
     if wt < SCRAPE_A || wt > SCRAPE_B + 0.7 { return c }
-    let n = 520u64
+    let n = 700u64
     for i in 0..n {
         let birth = SCRAPE_A + hash01(i * 5u64) * (SCRAPE_B - SCRAPE_A)
         let age = wt - birth
@@ -91,9 +91,9 @@ pub fn rail_sparks(wt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
         c.push_droplet(bloodshot.Droplet {
             position: bloodshot.v3(x, y, z)
             velocity: bloodshot.v3(vx, vy - 9.8 * age, vz).mul(shutter_s)
-            stretch: 14.0
+            stretch: 8.0
             radius: r
-            tint: bloodshot.v3(1.0, 0.30 + heat * 0.35, 0.05 + heat * 0.22)
+            tint: bloodshot.v3(1.0, 0.45 + heat * 0.35, 0.08 + heat * 0.2)
         })
     }
     c
