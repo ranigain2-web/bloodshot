@@ -54,10 +54,10 @@ pub fn camera_at(t: f32, shutter_s: f32, closed: bool) -> bloodshot.Camera3D {
         stop = 2.8
         amp = 0.0025
     } else if t < 4.2 {
-        // S2: the launch, head-on. A low camera up the street; the car detonates
-        // off the line and fills the frame right up to the cut.
-        eye = bloodshot.v3(11.0, 0.52, -1.2)
-        target = bloodshot.v3(hero_x(wt) + 1.2, 0.5, hero_z(wt))
+        // S2: the launch from behind, F&F1 style. Low on the sidewalk as the
+        // car detonates off the line, spray erupting, taillights receding.
+        eye = bloodshot.v3(-4.5, 1.15, 8.5)
+        target = bloodshot.v3(1.5, 0.6, 2.2)
         focal = 0.05
         stop = 2.8
         amp = 0.006
