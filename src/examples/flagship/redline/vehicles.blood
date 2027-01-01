@@ -1,0 +1,283 @@
+/// Redline — procedural vehicles. The hero is a matte-black muscle car with
+/// orange stripes and amber underglow; the hunter a blacked-out SUV with ice
+/// underglow. All shapes are extruded side profiles with real wheel arches.
+namespace bloodshot.redline
+
+/// Side profile of the hero (x = length, y = height, metres). +X is forward.
+/// Wheel arches are part of the outer contour so the tires sit in real wells.
+pub fn hero_profile() -> [bloodshot.Point2; 17] { muscle_profile(4.6, 1.34, 1.9) }
+
+/// Generic muscle-car profile: length, roof height, body height factor.
+pub fn muscle_profile(len: f32, roof: f32, shoulder: f32) -> [bloodshot.Point2; 17] {
+    let hx = len * 0.5
+    let w1 = hx - 1.0        // front arch center
+    let w2 = -hx + 1.0       // rear arch center
+    let ar = 0.46            // arch radius
+    let belt = 0.78           // belt line
+    let nose = 0.62
+    [
+        bloodshot.pt2(hx, 0.20)
+        bloodshot.pt2(hx, nose)
+        bloodshot.pt2(hx - 0.12, belt)
+        bloodshot.pt2(hx - 1.05, belt + 0.10)
+        bloodshot.pt2(hx - 1.35, belt + 0.14)
+        bloodshot.pt2(w1 + ar, 0.62)
+        bloodshot.pt2(w1, 0.72)
+        bloodshot.pt2(w1 - ar, 0.62)
+        bloodshot.pt2(w1 - ar - 0.02, 0.20)
+        bloodshot.pt2(w2 + ar + 0.02, 0.20)
+        bloodshot.pt2(w2 + ar, 0.62)
+        bloodshot.pt2(w2, 0.72)
+        bloodshot.pt2(w2 - ar, 0.62)
+        bloodshot.pt2(-hx + 1.35, belt + 0.12)
+        bloodshot.pt2(-hx + 0.1, belt + 0.02)
+        bloodshot.pt2(-hx, 0.36)
+        bloodshot.pt2(-hx, 0.20)
+    ]
+}
+
+/// Hero body mesh: extruded profile, beveled edges, 1.9 m wide.
+pub fn hero_body() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.extrude_polygon(hero_profile(), [], bloodshot.ExtrudeOptions {
+        depth: 1.9, bevel: 0.055, bevel_segments: 3u32, centered: true
+    })
+}
+
+/// Glass canopy: a smaller extruded greenhouse with dark tinted glass.
+pub fn hero_glass() -> bloodshot.Mesh3D {
+    let pts: [bloodshot.Point2; 5] = [
+        bloodshot.pt2(0.98, 0.80)
+        bloodshot.pt2(0.52, 1.335)
+        bloodshot.pt2(-0.30, 1.335)
+        bloodshot.pt2(-1.12, 1.24)
+        bloodshot.pt2(-0.86, 0.80)
+    ]
+    bloodshot.Mesh3D.extrude_polygon(pts, [], bloodshot.ExtrudeOptions {
+        depth: 1.66, bevel: 0.02, bevel_segments: 2u32, centered: true
+    })
+}
+
+/// Orange twin stripe running over the hood and roof (thin extruded band).
+pub fn hero_stripe() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    // Two 0.16 m stripes on the hood, roof and trunk, slightly proud (y + 0.012).
+    for z in [-0.30f32, 0.30] {
+        let s = z - 0.08
+        let e = z + 0.08
+        m.push_box(bloodshot.v3(0.98, 0.795, s), bloodshot.v3(1.30, 0.805, e), 1.0)
+        m.push_box(bloodshot.v3(-1.10, 1.345, s), bloodshot.v3(0.50, 1.355, e), 1.0)
+        m.push_box(bloodshot.v3(-2.26, 0.815, s), bloodshot.v3(-1.14, 0.825, e), 1.0)
+    }
+    // Side stripes along both flanks, proud of the extruded body sides.
+    for side in [-1.0f32, 1.0] {
+        let z = 0.955 * side
+        m.push_box(bloodshot.v3(-2.28, 0.44, z - 0.012), bloodshot.v3(2.28, 0.58, z + 0.012), 1.0)
+        m.push_box(bloodshot.v3(-2.28, 0.60, z - 0.010), bloodshot.v3(2.28, 0.63, z + 0.010), 1.0)
+    }
+    m
+}
+
+/// A tire: lathed cross-section around Y (axis), later posed onto the car.
+pub fn tire() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([
+        bloodshot.profile3d(0.205, 0.135)
+        bloodshot.profile3d(0.30, 0.135)
+        bloodshot.profile3d(0.335, 0.10)
+        bloodshot.profile3d(0.34, 0.06)
+        bloodshot.profile3d(0.34, -0.06)
+        bloodshot.profile3d(0.335, -0.10)
+        bloodshot.profile3d(0.30, -0.135)
+        bloodshot.profile3d(0.205, -0.135)
+        bloodshot.profile3d(0.205, 0.135)
+    ], 48u64)
+}
+
+/// Wheel rim: deep-dish disc with a metallic finish.
+pub fn rim() -> bloodshot.Mesh3D { bloodshot.Mesh3D.cylinder(0.205, 0.26, 24u64, true) }
+
+/// Headlight housings (emissive white at night).
+/// Taillight housings (emissive red; brakes double the emission).
+pub fn head_lights() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for z in [-0.58f32, 0.58] {
+        m.push_box(bloodshot.v3(2.24, 0.53, z - 0.11), bloodshot.v3(2.325, 0.65, z + 0.11), 1.0)
+    }
+    m
+}
+
+pub fn tail_lights() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for z in [-0.58f32, 0.58] {
+        m.push_box(bloodshot.v3(-2.325, 0.56, z - 0.30), bloodshot.v3(-2.23, 0.65, z + 0.30), 1.0)
+    }
+    m.push_box(bloodshot.v3(-2.33, 0.86, -0.18), bloodshot.v3(-2.26, 0.96, 0.18), 1.0)
+    m
+}
+
+/// Sedan lights: simplified squares, same emissive materials.
+pub fn sedan_head_lights() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for z in [-0.56f32, 0.56] {
+        m.push_box(bloodshot.v3(2.22, 0.56, z - 0.14), bloodshot.v3(2.3, 0.68, z + 0.14), 1.0)
+    }
+    m
+}
+
+pub fn sedan_tail_lights() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for z in [-0.56f32, 0.56] {
+        m.push_box(bloodshot.v3(-2.3, 0.56, z - 0.14), bloodshot.v3(-2.22, 0.68, z + 0.14), 1.0)
+    }
+    m
+}
+
+/// Sedan wheels: four cylinders merged, posed with the body (no spin needed).
+pub fn sedan_wheels() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for wx in [1.5f32, -1.5] {
+        for z in [-0.78f32, 0.78] {
+            let c = bloodshot.Mesh3D.cylinder(0.31, 0.24, 20u64, true)
+            m.push_mesh(c, bloodshot.Transform3D.at(bloodshot.v3(wx, 0.31, z)).pitch(std.f32.PI * 0.5))
+        }
+    }
+    m
+}
+
+/// Sedan greenhouse glass.
+pub fn sedan_glass() -> bloodshot.Mesh3D {
+    let pts: [bloodshot.Point2; 4] = [
+        bloodshot.pt2(1.38, 0.90)
+        bloodshot.pt2(0.92, 1.40)
+        bloodshot.pt2(-0.92, 1.40)
+        bloodshot.pt2(-1.42, 0.90)
+    ]
+    bloodshot.Mesh3D.extrude_polygon(pts, [], bloodshot.ExtrudeOptions {
+        depth: 1.60, bevel: 0.02, bevel_segments: 2u32, centered: true
+    })
+}
+
+/// Underglow bar hugging the rocker panels.
+pub fn underglow_bar() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_box(bloodshot.v3(-1.7, 0.075, 0.62), bloodshot.v3(1.7, 0.11, 0.78), 1.0)
+    m.push_box(bloodshot.v3(-1.7, 0.075, -0.78), bloodshot.v3(1.7, 0.11, -0.62), 1.0)
+    m
+}
+
+/// ------------------------------------------------------------------
+/// The hunter: a blacked-out performance SUV. Taller, boxier, meaner.
+/// ------------------------------------------------------------------
+pub fn hunter_profile() -> [bloodshot.Point2; 16] {
+    let hx = 2.35
+    let w1 = hx - 0.95
+    let w2 = -hx + 0.95
+    let ar = 0.50
+    [
+        bloodshot.pt2(hx, 0.24)
+        bloodshot.pt2(hx, 0.78)
+        bloodshot.pt2(hx - 0.16, 0.92)
+        bloodshot.pt2(hx - 0.98, 1.02)
+        bloodshot.pt2(w1 + ar, 0.70)
+        bloodshot.pt2(w1, 0.82)
+        bloodshot.pt2(w1 - ar, 0.70)
+        bloodshot.pt2(w1 - ar - 0.02, 0.24)
+        bloodshot.pt2(w2 + ar + 0.02, 0.24)
+        bloodshot.pt2(w2 + ar, 0.70)
+        bloodshot.pt2(w2, 0.82)
+        bloodshot.pt2(w2 - ar, 0.70)
+        bloodshot.pt2(-hx + 0.16, 1.02)
+        bloodshot.pt2(-hx, 0.92)
+        bloodshot.pt2(-hx, 0.30)
+        bloodshot.pt2(-hx, 0.24)
+    ]
+}
+
+pub fn hunter_body() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.extrude_polygon(hunter_profile(), [], bloodshot.ExtrudeOptions {
+        depth: 2.02, bevel: 0.06, bevel_segments: 3u32, centered: true
+    })
+}
+
+pub fn hunter_glass() -> bloodshot.Mesh3D {
+    let pts: [bloodshot.Point2; 4] = [
+        bloodshot.pt2(1.32, 1.03)
+        bloodshot.pt2(0.86, 1.72)
+        bloodshot.pt2(-1.20, 1.72)
+        bloodshot.pt2(-1.65, 1.06)
+    ]
+    bloodshot.Mesh3D.extrude_polygon(pts, [], bloodshot.ExtrudeOptions {
+        depth: 1.84, bevel: 0.02, bevel_segments: 2u32, centered: true
+    })
+}
+
+/// ------------------------------------------------------------------
+/// Traffic sedans: three simple body variants (silver, graphite, dark red).
+/// ------------------------------------------------------------------
+pub fn sedan_profile(kind: u32) -> [bloodshot.Point2; 16] {
+    let hx = 2.28
+    let w1 = hx - 0.78
+    let w2 = -hx + 0.78
+    let ar = 0.42
+    let roof: f32 = if kind == 2u32 { 1.46 } else { 1.42 }
+    [
+        bloodshot.pt2(hx, 0.22)
+        bloodshot.pt2(hx, 0.66)
+        bloodshot.pt2(hx - 0.18, 0.86)
+        bloodshot.pt2(hx - 0.85, 0.90)
+        bloodshot.pt2(w1 + ar, 0.60)
+        bloodshot.pt2(w1, 0.70)
+        bloodshot.pt2(w1 - ar, 0.60)
+        bloodshot.pt2(w1 - ar - 0.02, 0.22)
+        bloodshot.pt2(w2 + ar + 0.02, 0.22)
+        bloodshot.pt2(w2 + ar, 0.60)
+        bloodshot.pt2(w2, 0.70)
+        bloodshot.pt2(w2 - ar, 0.60)
+        bloodshot.pt2(-hx + 0.15, 0.88)
+        bloodshot.pt2(-hx, 0.60)
+        bloodshot.pt2(-hx, 0.24)
+        bloodshot.pt2(-hx, 0.22)
+    ]
+}
+
+pub fn sedan(kind: u32) -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.extrude_polygon(sedan_profile(kind), [], bloodshot.ExtrudeOptions {
+        depth: 1.78, bevel: 0.045, bevel_segments: 2u32, centered: true
+    })
+}
+
+/// ------------------------------------------------------------------
+/// The freight train: locomotive + container wagons, crossing the road.
+/// ------------------------------------------------------------------
+pub fn locomotive() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    // Long hood, cab, nose step.
+    m.push_box(bloodshot.v3(-1.6, 0.55, -11.0), bloodshot.v3(1.6, 3.9, 4.0), 1.0)
+    m.push_box(bloodshot.v3(-1.45, 3.9, -6.0), bloodshot.v3(1.45, 4.6, 3.2), 1.0)
+    m.push_box(bloodshot.v3(-1.5, 0.3, -11.4), bloodshot.v3(1.5, 1.1, -10.6), 1.0)
+    m
+}
+
+pub fn wagon() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.slab(bloodshot.v3(2.9, 4.4, 24.0), 0.05)
+}
+
+/// Red marker lamps at the corners of each wagon.
+pub fn wagon_markers() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for z in [-11.6f32, 11.6] {
+        for x in [-1.38f32, 1.38] {
+            m.push_box(bloodshot.v3(x - 0.06, 0.5, z - 0.06), bloodshot.v3(x + 0.06, 0.62, z + 0.06), 1.0)
+        }
+    }
+    m
+}
+
+/// Flatbed truck stalled in the outer lane (drift obstacle).
+pub fn flatbed() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_box(bloodshot.v3(-8.4, 0.5, -1.05), bloodshot.v3(3.0, 1.15, 1.05), 1.0)
+    m.push_box(bloodshot.v3(3.0, 0.35, -1.05), bloodshot.v3(5.1, 2.5, 1.05), 1.0)
+    m.push_box(bloodshot.v3(3.9, 2.5, -0.95), bloodshot.v3(4.9, 2.9, 0.95), 1.0)
+    m.push_box(bloodshot.v3(-8.3, 1.15, -1.02), bloodshot.v3(-8.25, 1.25, 1.02), 1.0)
+    m
+}

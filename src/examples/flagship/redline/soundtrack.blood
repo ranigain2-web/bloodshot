@@ -1,0 +1,203 @@
+/// Redline — sound, synthesized from scratch: a V8 that shifts gears, tire
+/// screech, a metallic rail scrape, the freight train and its crossing bell,
+/// wind on the hood mount, over a 142 BPM score. One mastered mix.
+namespace bloodshot.redline
+
+const SR_F: f32 = 48000.0
+
+/// Simple state-variable filter state for the procedural foley.
+priv struct Svf {
+    pub low: f32 = 0.0
+    pub band: f32 = 0.0
+}
+
+priv fn svf_low(mut s: Svf, x: f32, fc: f32, q: f32) -> f32 {
+    let f = 2.0 * std.f32.sin(std.f32.PI * fc / SR_F)
+    let high = x - s.low - q * s.band
+    s.band = s.band + f * high
+    s.low = s.low + f * s.band
+    s.low
+}
+
+priv fn svf_band(mut s: Svf, x: f32, fc: f32, q: f32) -> f32 {
+    let f = 2.0 * std.f32.sin(std.f32.PI * fc / SR_F)
+    let high = x - s.low - q * s.band
+    s.band = s.band + f * high
+    s.low = s.low + f * s.band
+    s.band
+}
+
+/// Engine rpm from speed: sawtooth through the gears, idle when stopped.
+pub fn engine_rpm(v: f32, throttle: f32) -> f32 {
+    if v < 0.6 { return 850.0 + throttle * 1600.0 }
+    let gears: [f32; 6] = [0.0, 9.0, 17.0, 26.0, 35.0, 52.0]
+    let gi = 0u32
+    for i in 1..6u64 {
+        if v >= gears[i.to_u32()] { gi = i.to_u32() }
+    }
+    let lo = gears[gi]
+    let hi = if gi >= 5u32 { 62.0 } else { gears[gi + 1u32] }
+    let frac = (v - lo) / (hi - lo)
+    1500.0 + frac * 5600.0
+}
+
+/// Per-shot engine gain (dB), pitch multiplier and pan (-1..1).
+pub fn engine_mix(t: f32) -> (f32, f32, f32) {
+    if t < 3.2 { (-9.0, 1.0, 0.15) }
+    else if t < 4.2 { (-2.0, 1.28 - 0.5 * ramp01(t, 3.5, 4.2), -0.3) }
+    else if t < 6.2 { (-7.0, 1.0, 0.35) }
+    else if t < 8.0 { (-10.0 + 6.0 * ramp01(t, 6.2, 8.0), 1.12, 0.0) }
+    else if t < 9.8 { (-3.0, 1.0, 0.0) }
+    else if t < 11.5 { (-14.0, 1.0, 0.0) }
+    else if t < 15.0 { (-8.0, 0.9, 0.25) }
+    else if t < 19.5 { (-7.0, 0.95, 0.1) }
+    else { (-6.0, 1.0, 0.0) }
+}
+
+/// World-time rate (slow-motion pitch drops follow the picture).
+pub fn world_rate(t: f32) -> f32 {
+    if t < 12.0 { 1.0 }
+    else if t < 13.4 { 0.38 }
+    else if t < 17.47 { 1.0 }
+    else if t < 19.5 { 0.30 }
+    else { 1.0 }
+}
+
+/// The whole foley bed: engine, screech, scrape, train, bell, wind.
+/// 24 s, 48 kHz stereo interleaved.
+pub fn foley_bed() -> audio.Buffer {
+    let dur_ns = bloodshot.ms(24000)
+    let frames = audio.ns_to_frame(dur_ns, 48000u32)
+    let samples: Vec<f32> = Vec.with_capacity(frames * 2u64)
+    let rasp = Svf {}
+    let wind = Svf {}
+    let screech = Svf {}
+    let train_lp = Svf {}
+    let scratch = Svf {}
+    let brown = 0.0f32
+    let phase = 0.0f32
+    let bell_phase = 0.0f32
+    let noise_state = 0x12345678u64
+    let sgain = 0.0f32
+    for fi in 0..frames {
+        let t = fi.to_f32() / SR_F
+        let wt = world_time(t)
+        let rate = world_rate(t)
+        let v = hero_speed(wt)
+        let throttle = if t < 3.2 { 0.15 + 0.85 * ramp01(wt, 2.45, 2.75) * (1.0 - ramp01(wt, 2.95, 3.15)) } else { 1.0 }
+        let rpm = engine_rpm(v, throttle)
+        let (gain_db, pitch, pan) = engine_mix(t)
+        let gain_target = std.f32.pow(10.0, gain_db / 20.0)
+        sgain = sgain + (gain_target - sgain) * 0.0004
+        let gain = sgain
+
+        // --- engine: harmonic stack at firing frequency, exhaust rasp, sub ---
+        let f0 = rpm / 60.0 * 4.0 * pitch * rate
+        phase = phase + f0 / SR_F
+        if phase >= 1.0 { phase = phase - 1.0 }
+        let s = 0.0f32
+        for k in 1..9u64 {
+            let kf = k.to_f32()
+            s = s + std.f32.sin(phase * std.f32.TAU * kf) / (kf * 1.35)
+        }
+        let sub = std.f32.sin(phase * std.f32.PI) * 0.6
+        noise_state = noise_state.wrapping_mul(6364136223846793005u64).wrapping_add(1442695040888963407u64)
+        let white = ((noise_state >> 40u64) & 0xFFFFu64).to_f32() / 32768.0 - 1.0
+        let rasp_b = svf_band(mut rasp, white, 900.0 + 300.0 * throttle, 2.2)
+        let throttle_gain = if v > 1.0 { 0.5 + throttle * 0.5 } else { 0.35 }
+        let engine = (s * 0.5 + sub * 0.4 + rasp_b * 0.35 * throttle_gain) * gain
+
+        // --- wind on the hood ---
+        let wind_b = svf_band(mut wind, white, 700.0, 0.8)
+        let wind_g = if (t >= 8.0 && t < 9.8) || (t >= 19.5) { 0.05 + v * 0.004 } else { 0.0 }
+
+        // --- tire screech: burnout, drift, hunter braking ---
+        let screech_g = 0.0f32
+        if t >= 3.3 && t < 4.35 { screech_g = 0.22 * (1.0 - ramp01(t, 3.9, 4.35)) }
+        if t >= 12.3 && t < 14.0 { screech_g = 0.24 }
+        if t >= 16.6 && t < 18.8 { screech_g = 0.20 * ramp01(t, 16.6, 17.0) }
+        let wob = 0.75 + 0.25 * std.f32.sin(t * std.f32.TAU * 6.5)
+        let screech_b = svf_band(mut screech, white, 2100.0 * wob, 7.0)
+
+        // --- rail scrape: bright metallic ring during the spark window ---
+        let scrape_g = 0.0f32
+        if wt >= SCRAPE_A && wt < SCRAPE_B { scrape_g = 0.16 }
+        let scratch_b = svf_band(mut scratch, white, 3400.0, 9.0)
+        let ring = std.f32.sin(t * std.f32.TAU * 1180.0) * 0.35
+
+        // --- train rumble + clacks + crossing bell ---
+        let train_g = 0.0f32
+        if train_on_road(wt) { train_g = 0.10 + 0.14 * ramp01(wt, 10.0, 15.0) }
+        brown = std.f32.clamp((brown + white * 0.02) * 0.998, -1.0, 1.0)
+        let rumble_b = svf_low(mut train_lp, brown, 120.0, 0.9)
+        let wagon_period = 24.0 / TRAIN_SPEED
+        let wp = wt % wagon_period
+        let clack = if wp < 0.018 { (1.0 - wp / 0.018) * 0.30 } else { 0.0 }
+        let bell_g = 0.0f32
+        if wt >= 9.5 && wt < 17.4 {
+            let bp = wt % 0.62
+            bell_g = std.f32.exp(-bp * 7.0) * 0.5 * ramp01(wt, 9.5, 12.0)
+        }
+        bell_phase = bell_phase + 1040.0 / SR_F
+        if bell_phase >= 1.0 { bell_phase = bell_phase - 1.0 }
+        let bell = (std.f32.sin(bell_phase * std.f32.TAU) * 0.6 + std.f32.sin(bell_phase * 1.331f32 * std.f32.TAU) * 0.4) * bell_g
+
+        let pan_l = 1.0 - pan.max(0.0) * 0.4
+        let pan_r = 1.0 + pan.min(0.0) * 0.4
+        let l = engine * pan_l + wind_b * wind_g + screech_b * screech_g * 0.6 + scratch_b * scrape_g + ring * scrape_g
+        let r = engine * pan_r + wind_b * wind_g * 0.9 + screech_b * screech_g * 0.55 + scratch_b * scrape_g * 0.9 + ring * scrape_g * 0.95
+        l = l + rumble_b * train_g + clack * 0.4 + bell
+        r = r + rumble_b * train_g + clack * 0.45 + bell * 0.97
+        samples.push(l * 0.9)
+        samples.push(r * 0.9)
+    }
+    audio.Buffer { sample_rate: 48000u32, samples }
+}
+
+/// The score: 142 BPM, D minor, 14 bars of chase music.
+pub fn score_buffer() -> audio.Buffer {
+    let score = audio.Score.new(audio.Groove.straight(142.0), audio.Key.d_minor(), bloodshot.ms(24000))
+    score.drums(audio.Rack.braun_kit(), .Kick, 1u32, 14u32, "x...x...x...x...", "8...7...8...7...")
+    score.drums(audio.Rack.braun_kit(), .Clap, 1u32, 14u32, "....x.......x...", "......7.......7")
+    score.drums(audio.Rack.braun_kit(), .ClosedHat, 1u32, 14u32, "x.x.x.x.x.x.x.x.", "4343434343434343")
+    score.bass(audio.Rack.warm_analog_sub(), 1u32, 14u32, "1.1.1.1.5.5.4.4.", "8787878787878787", -1, 0.0)
+    score.pluck(audio.Rack.glass_fm_pluck(), 1u32, 14u32, "1...5...8...5...", "7...4...6...3...", 4)
+    score.riser_ns(audio.Rack.tension_riser(), bloodshot.ms(6800), bloodshot.ms(8000), -8.0)
+    score.riser_ns(audio.Rack.tension_riser(), bloodshot.ms(14000), bloodshot.ms(15000), -6.0)
+    score.riser_ns(audio.Rack.tension_riser(), bloodshot.ms(18600), bloodshot.ms(19500), -7.0)
+    score.bounce_raw(audio.KitBank.empty())
+}
+
+/// Master the whole soundtrack: music + foley through the studio mix, then
+/// ease the head and tail so nothing chops at the edges.
+pub fn mix_soundtrack() -> bloodshot.MixBounce fails { bloodshot.Error } {
+    let music = score_buffer()
+    let foley = foley_bed()
+    let mix = bloodshot.MixGraph.new(bloodshot.ms(24000), 48000u32)
+    mix.add_music(music, 0u64, 0u64, bloodshot.ms(24000), -11.0)
+    mix.foley.mix_buffer(foley, 0u64, 0.0)
+    let bounced = mix.bounce_report()
+    let sr = bounced.buffer.sample_rate.to_f32()
+    let fade_in = (sr * 0.25).to_u64()
+    let fade_out = (sr * 0.80).to_u64()
+    let n = bounced.buffer.samples.len() / 2u64
+    let out = bounced.buffer
+    for fi in 0..n {
+        let g = 1.0f32
+        if fi < fade_in {
+            let u = fi.to_f32() / fade_in.to_f32()
+            let c = 0.5 - 0.5 * std.f32.cos(std.f32.PI * u)
+            g = c * c
+        }
+        if fi + fade_out > n {
+            let u = (n - fi).to_f32() / fade_out.to_f32()
+            if u < 1.0 {
+                let c = 0.5 - 0.5 * std.f32.cos(std.f32.PI * u)
+                g = g * c * c
+            }
+        }
+        out.samples[fi * 2u64] = out.samples[fi * 2u64] * g
+        out.samples[fi * 2u64 + 1u64] = out.samples[fi * 2u64 + 1u64] * g
+    }
+    bloodshot.MixBounce { buffer: out, report: bounced.report }
+}

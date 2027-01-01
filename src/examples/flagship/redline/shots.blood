@@ -1,0 +1,187 @@
+/// Redline — camera grammar. Every shot keeps the point of interest near
+/// the center of the frame (crosshair framing, after Fury Road), cuts stay
+/// readable, and the mount carries the road's vibration (after Bullitt).
+namespace bloodshot.redline
+
+/// Shot boundaries in film seconds (also Scene.cuts).
+pub fn cut_times() -> Vec<f32> { [3.2, 4.2, 6.2, 8.0, 9.8, 11.5, 13.4, 15.0, 19.5] }
+
+pub fn cuts_ns() -> Vec<u64> {
+    let v: Vec<u64> = Vec.new()
+    for i in 0..9u64 {
+        let t: f32 = cut_times()[i.to_u32()]
+        v.push(bloodshot.ms((t * 1000.0).to_u64()))
+    }
+    v
+}
+
+/// Camera mount vibration: amplitude grows with speed; static shots get a
+/// small idle tremor so nothing ever looks frozen.
+pub fn mount_offset(t: f32, wt: f32, amp: f32) -> bloodshot.V3 {
+    let speed = hero_speed(wt).max(1.0)
+    let k = amp * (0.25 + speed * 0.02)
+    bloodshot.v3(
+        noise1(t * 13.0, 11u64) * k * 0.6
+        noise1(t * 17.0, 23u64) * k
+        noise1(t * 9.0, 37u64) * k * 0.4
+    )
+}
+
+/// The camera at film time t (shutter open). `shutter_s` is seconds.
+pub fn camera_at(t: f32, shutter_s: f32, closed: bool) -> bloodshot.Camera3D {
+    let wt = world_time(t)
+    let hx = hero_x(wt)
+    let hz = hero_z(wt)
+    let hh = hero_heading(wt)
+    let fwd = bloodshot.v3(std.f32.cos(hh), 0.0, -std.f32.sin(hh))
+    let d = drift_x()
+    let cx = crossing_x()
+
+    // Per-shot (eye, target, focal, stop, vibration amp, push-in metres).
+    let eye = bloodshot.v3(0.0, 1.0, 6.0)
+    let target = bloodshot.v3(0.0, 0.6, 2.0)
+    let focal: f32 = 0.035
+    let stop: f32 = 2.8
+    let amp: f32 = 0.003
+
+    if t < 3.2 {
+        // S1: the stage. Front three-quarter, slow push-in while the car
+        // idles; the headlights ignite at 2.2 s straight down the lens.
+        let push = 0.9 * ramp01(t, 0.0, 3.2)
+        eye = bloodshot.v3(11.0 - push, 1.42, 8.8)
+        target = bloodshot.v3(0.5, 0.55, 1.9)
+        focal = 0.035
+        stop = 2.8
+        amp = 0.0025
+    } else if t < 4.2 {
+        // S2: rear wheel, launch. From the oncoming lane, low, on the
+        // near rear tire; the car explodes past.
+        eye = bloodshot.v3(-0.4, 0.42, -3.6)
+        target = bloodshot.v3(-1.45, 0.33, 1.17)
+        focal = 0.045
+        stop = 2.8
+        amp = 0.006
+    } else if t < 6.2 {
+        // S3: side-by-side tracking two-shot (the Ronin grammar). A rear
+        // three-quarter from the shoulder, both machines stacked in frame.
+        let hux = hunter_x(wt)
+        let mid = (hx + hux) * 0.5
+        eye = bloodshot.v3(mid - 7.0, 1.35, 8.8)
+        target = bloodshot.v3(mid - 0.5, 0.55, 3.6)
+        focal = 0.024
+        stop = 4.0
+        amp = 0.011
+    } else if t < 8.0 {
+        // S4: compression. Long lens from up the road; both machines stack
+        // up in frame, headlights blazing.
+        eye = bloodshot.v3(hero_x(world_time(7.0)) + 26.0, 0.72, 1.1)
+        target = bloodshot.v3(hx + 1.0, 0.7, hz + hunter_z(wt) * 0.5 + 0.5)
+        focal = 0.085
+        stop = 5.6
+        amp = 0.004
+    } else if t < 9.8 {
+        // S5: hood mount. The road pours in; traffic whips past.
+        eye = bloodshot.v3(hx + 1.05, 1.52, hz)
+        target = bloodshot.v3(hx + 28.0, 1.0, hz + 1.4)
+        focal = 0.024
+        stop = 2.8
+        amp = 0.02
+    } else if t < 11.5 {
+        // S5b: drone. The weave geometry seen from above.
+        eye = bloodshot.v3(hx - 5.0, 17.0, hz + 2.0)
+        target = bloodshot.v3(hx + 16.0, 0.0, hz - 1.0)
+        focal = 0.035
+        stop = 4.0
+        amp = 0.012
+    } else if t < 13.4 {
+        // S6a: the dive. Low camera at the lane-swap exit; the hero crosses
+        // the lanes right past the lens, the hunter follows.
+        eye = bloodshot.v3(d - 16.0, 0.5, 0.3)
+        target = bloodshot.v3(d - 30.0, 0.62, 3.2)
+        focal = 0.033
+        stop = 4.0
+        amp = 0.008
+    } else if t < 15.0 {
+        // S6b: the scrape. From the sidewalk behind the guardrail:
+        // the hunter grinds the rail, sparks fan toward the lens.
+        eye = bloodshot.v3(d + 2.5, 1.5, 9.6)
+        target = bloodshot.v3(d - 9.0, 0.55, 6.8)
+        focal = 0.032
+        stop = 4.0
+        amp = 0.009
+    } else if t < 19.5 {
+        // S7: crane chase cam over the hero into the crossing; the freight
+        // train walls the road, then the gap opens (F&F1, Terminal Way).
+        eye = bloodshot.v3(hx - 11.0, 3.9, hz + 0.6)
+        target = bloodshot.v3(cx + 2.0, 0.9, 0.0)
+        focal = 0.045
+        stop = 4.0
+        amp = 0.013
+    } else {
+        // S8: rear mount. Taillights and the hunter's headlights falling
+        // back down the sodium avenue.
+        eye = bloodshot.v3(hx - 2.7, 0.92, hz)
+        target = bloodshot.v3(hx - 24.0, 0.55, hz + (hunter_z(wt) - hz) * 0.5)
+        focal = 0.024
+        stop = 2.8
+        amp = 0.016
+    }
+
+    let jitter = mount_offset(t, wt, amp)
+    eye = eye.add(jitter)
+    target = target.add(jitter.mul(0.6))
+    if closed {
+        // Shutter close: the mount moves a touch further along its shake.
+        let j2 = mount_offset(t + shutter_s, world_time(t + shutter_s), amp)
+        eye = eye.add(j2.sub(jitter))
+        target = target.add(j2.sub(jitter).mul(0.6))
+    }
+    let delta = target.sub(eye)
+    let focus = delta.length()
+    bloodshot.Camera3D.photograph(eye, target, focus, 0.024, focal, stop)
+}
+
+/// Hero spotlights (two per car, merged into one wide beam per car) at the
+/// open pose. Returns center/aim for Scene3D.spot.
+pub fn hero_light_pose(wt: f32) -> (bloodshot.V3, bloodshot.V3) {
+    let hh = hero_heading(wt)
+    let fwd = bloodshot.v3(std.f32.cos(hh), 0.0, -std.f32.sin(hh))
+    let origin = bloodshot.v3(hero_x(wt), 0.62, hero_z(wt)).add(fwd.mul(2.25))
+    let aim = origin.add(fwd.mul(26.0)).sub(bloodshot.v3(0.0, 0.45, 0.0))
+    (origin, aim)
+}
+
+pub fn hunter_light_pose(wt: f32) -> (bloodshot.V3, bloodshot.V3) {
+    let hh = hunter_heading(wt)
+    let fwd = bloodshot.v3(std.f32.cos(hh), 0.0, -std.f32.sin(hh))
+    let origin = bloodshot.v3(hunter_x(wt), 0.74, hunter_z(wt)).add(fwd.mul(2.3))
+    let aim = origin.add(fwd.mul(26.0)).sub(bloodshot.v3(0.0, 0.55, 0.0))
+    (origin, aim)
+}
+
+/// Body attitude from longitudinal/lateral acceleration (pitch, roll radians).
+pub fn hero_attitude(wt: f32) -> (f32, f32) {
+    let ax = hero_accel(wt)
+    let dz = (hero_z(wt + 0.05) - hero_z(wt - 0.05)) / 0.1
+    let v = hero_speed(wt).max(4.0)
+    let ay = dz * v * 0.55
+    // Squat under acceleration, dive under braking; roll out of the turn.
+    let pitch = ax * 0.0016
+    let roll = -ay * 0.004
+    (pitch, roll)
+}
+
+pub fn hunter_attitude(wt: f32) -> (f32, f32) {
+    let ax = hunter_accel(wt)
+    let dz = (hunter_z(wt + 0.05) - hunter_z(wt - 0.05)) / 0.1
+    let v = hero_speed(wt).max(4.0)
+    let ay = dz * v * 0.55
+    (ax * 0.0014, -ay * 0.0045)
+}
+
+/// Car pose: origin, heading, pitch (about lateral), roll (about longitudinal).
+pub fn car_pose(x: f32, z: f32, heading: f32, pitch: f32, roll: f32) -> bloodshot.Transform3D {
+    let m = bloodshot.Transform3D.at(bloodshot.v3(x, 0.0, z)).yaw(heading)
+    let m = m.rotated_about(m.z, pitch)
+    m.rotated_about(m.x, roll)
+}

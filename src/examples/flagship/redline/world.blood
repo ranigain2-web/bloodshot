@@ -1,0 +1,296 @@
+/// Redline — the street at night: wet avenue, sodium lamps, city blocks with
+/// lit windows, guardrail, stalled flatbed and the rail crossing with the
+/// freight line that threads the chase.
+namespace bloodshot.redline
+
+pub struct World {
+    pub road: bloodshot.MeshId
+    pub sidewalk: bloodshot.MeshId
+    pub marks_white: bloodshot.MeshId
+    pub marks_yellow: bloodshot.MeshId
+    pub buildings: bloodshot.MeshId
+    pub windows_lit: bloodshot.MeshId
+    pub windows_cool: bloodshot.MeshId
+    pub windows_dark: bloodshot.MeshId
+    pub signs: bloodshot.MeshId
+    pub lamp_poles: bloodshot.MeshId
+    pub lamp_heads: bloodshot.MeshId
+    pub rail: bloodshot.MeshId
+    pub sleepers: bloodshot.MeshId
+    pub gate_posts: bloodshot.MeshId
+    pub gate_bars: bloodshot.MeshId
+    pub flasher_housings: bloodshot.MeshId
+    pub guardrail: bloodshot.MeshId
+    pub flatbed: bloodshot.MeshId
+    pub cones: bloodshot.MeshId
+    pub lamps: Vec<bloodshot.V3>
+}
+
+/// One sodium lamp every 72 m along the avenue, alternating sides.
+pub fn lamp_positions() -> Vec<bloodshot.V3> {
+    let v: Vec<bloodshot.V3> = Vec.new()
+    let x: f32 = -12.0
+    let side: f32 = 1.0
+    while x < 720.0 {
+        v.push(bloodshot.v3(x, 6.55, 6.3 * side))
+        x += 72.0
+        side = -side
+    }
+    v
+}
+
+pub fn build_world(mut g: bloodshot.Geometry3D) -> World fails { bloodshot.Error } {
+    let road = g.add(bloodshot.Mesh3D.disc(520.0, 96u64))
+    let sidewalk = g.add(sidewalk_mesh())
+    let marks_white = g.add(white_marks())
+    let marks_yellow = g.add(yellow_marks())
+    let (buildings, windows_lit, windows_cool, windows_dark) = city_blocks(mut g)?
+    let signs = g.add(neon_signs())
+    let lamp_poles = g.add(lamp_poles_mesh())
+    let lamp_heads = g.add(lamp_heads_mesh())
+    let rail = g.add(rail_mesh())
+    let sleepers = g.add(sleepers_mesh())
+    let gate_posts = g.add(gate_posts_mesh())
+    let gate_bars = g.add(gate_bars_mesh())
+    let flasher_housings = g.add(flasher_mesh())
+    let guardrail = g.add(guardrail_mesh())
+    let flatbed = g.add(flatbed())
+    let cones = g.add(cone_mesh())
+    World {
+        road, sidewalk, marks_white, marks_yellow, buildings, windows_lit, windows_cool, windows_dark,
+        signs, lamp_poles, lamp_heads, rail, sleepers, gate_posts, gate_bars,
+        flasher_housings, guardrail, flatbed, cones, lamps: lamp_positions()
+    }
+}
+
+/// Concrete sidewalks and curbs both sides.
+pub fn sidewalk_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_box(bloodshot.v3(-30.0, 0.0, 7.5), bloodshot.v3(760.0, 0.16, 9.6), 1.0)
+    m.push_box(bloodshot.v3(-30.0, 0.0, -9.6), bloodshot.v3(760.0, 0.16, -7.5), 1.0)
+    m
+}
+
+/// White lane dashes and edge lines.
+pub fn white_marks() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let x: f32 = -28.0
+    while x < 756.0 {
+        for z in [-3.75f32, 3.75] {
+            m.push_box(bloodshot.v3(x, 0.011, z - 0.075), bloodshot.v3(x + 3.4, 0.02, z + 0.075), 1.0)
+        }
+        x += 8.0
+    }
+    m.push_box(bloodshot.v3(-30.0, 0.011, -7.32), bloodshot.v3(760.0, 0.02, -7.18), 1.0)
+    m.push_box(bloodshot.v3(-30.0, 0.011, 7.18), bloodshot.v3(760.0, 0.02, 7.32), 1.0)
+    m
+}
+
+/// Double yellow center line.
+pub fn yellow_marks() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_box(bloodshot.v3(-30.0, 0.011, -0.26), bloodshot.v3(760.0, 0.02, -0.10), 1.0)
+    m.push_box(bloodshot.v3(-30.0, 0.011, 0.10), bloodshot.v3(760.0, 0.02, 0.26), 1.0)
+    m
+}
+
+/// ------------------------------------------------------------------
+/// City blocks: dark boxes with lit and dark window quads on the facades.
+/// The rail corridor keeps a gap around the crossing.
+/// ------------------------------------------------------------------
+pub fn city_blocks(mut g: bloodshot.Geometry3D)
+    -> (bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId) fails { bloodshot.Error } {
+    let boxes = bloodshot.Mesh3D {}
+    let lit = bloodshot.Mesh3D {}
+    let cool = bloodshot.Mesh3D {}
+    let dark = bloodshot.Mesh3D {}
+    let cx = crossing_x()
+    for side in [-1.0f32, 1.0] {
+        let x: f32 = -34.0
+        let i: u64 = if side > 0.0 { 7u64 } else { 907u64 }
+        while x < 764.0 {
+            let w = 12.0 + hash01(i) * 14.0
+            let h = 8.0 + hash01(i + 101u64) * 34.0
+            let depth = 13.0 + hash01(i + 202u64) * 8.0
+            let z0 = 11.0 * side
+            let z1 = (11.0 + depth) * side
+            let lo = bloodshot.v3(x, 0.0, if side > 0.0 { z0 } else { z1 })
+            let hi = bloodshot.v3(x + w - 0.6, h, if side > 0.0 { z1 } else { z0 })
+            let near_rail = x + w > cx - 45.0 && x < cx + 45.0
+            if !near_rail {
+                boxes.push_box(lo, hi, 1.0)
+                // Windows on the road-facing wall.
+                let zw = (11.0 - 0.06) * side
+                let wy = 3.2
+                while wy < h - 1.4 {
+                    let wx = x + 1.2
+                    while wx < x + w - 1.8 {
+                        let roll = hash01(i * 131u64 + wx.to_u64() * 17u64 + wy.to_u64() * 911u64)
+                        let litwin = roll < 0.26
+                        let coolwin = roll >= 0.26 && roll < 0.48
+                        let n = bloodshot.v3(0.0, 0.0, -side)
+                        let corners = [
+                            bloodshot.v3(wx, wy, zw)
+                            bloodshot.v3(wx + 1.7, wy, zw)
+                            bloodshot.v3(wx + 1.7, wy + 1.9, zw)
+                            bloodshot.v3(wx, wy + 1.9, zw)
+                        ]
+                        let uvs = [
+                            bloodshot.UV3D { u: 0.0, v: 0.0 }, bloodshot.UV3D { u: 1.0, v: 0.0 }
+                            bloodshot.UV3D { u: 1.0, v: 1.0 }, bloodshot.UV3D { u: 0.0, v: 1.0 }
+                        ]
+                        if litwin { lit.push_quad_uv(corners, uvs, n) }
+                        else if coolwin { cool.push_quad_uv(corners, uvs, n) }
+                        else { dark.push_quad_uv(corners, uvs, n) }
+                        wx += 3.8
+                    }
+                    wy += 3.7
+                }
+            }
+            x += w + hash01(i + 55u64) * 3.0
+            i = i.wrapping_add(1u64)
+        }
+    }
+    let b = g.add(boxes)
+    let l = g.add(lit)
+    let c = g.add(cool)
+    let d = g.add(dark)
+    (b, l, c, d)
+}
+
+/// A handful of neon signs on the facades (magenta, cyan, amber quads).
+pub fn neon_signs() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let defs: [(f32, f32, f32, f32, f32); 7] = [
+        (18.0, 7.4, 1.0, 5.2, 1.5)
+        (96.0, 9.6, -1.0, 6.4, 1.6)
+        (210.0, 8.0, 1.0, 4.2, 1.3)
+        (330.0, 10.2, -1.0, 7.0, 1.8)
+        (470.0, 8.6, 1.0, 5.6, 1.5)
+        (560.0, 9.8, -1.0, 6.0, 1.7)
+        (640.0, 7.6, 1.0, 4.6, 1.4)
+    ]
+    for i in 0..7u64 {
+        let (x, y, side, w, h) = defs[i.to_u32()]
+        let z = 10.9 * side
+        let n = bloodshot.v3(0.0, 0.0, -side)
+        let corners = [
+            bloodshot.v3(x - w * 0.5, y - h * 0.5, z)
+            bloodshot.v3(x + w * 0.5, y - h * 0.5, z)
+            bloodshot.v3(x + w * 0.5, y + h * 0.5, z)
+            bloodshot.v3(x - w * 0.5, y + h * 0.5, z)
+        ]
+        let uvs = [
+            bloodshot.UV3D { u: 0.0, v: 0.0 }, bloodshot.UV3D { u: 1.0, v: 0.0 }
+            bloodshot.UV3D { u: 1.0, v: 1.0 }, bloodshot.UV3D { u: 0.0, v: 1.0 }
+        ]
+        m.push_quad_uv(corners, uvs, n)
+    }
+    m
+}
+
+/// Lamp poles and arms (one mesh), heads separate for the glow material.
+pub fn lamp_poles_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for p in lamp_positions() {
+        let side = if p.z > 0.0 { 1.0 } else { -1.0 }
+        let base_z = 8.6 * side
+        m.push_box(bloodshot.v3(p.x - 0.09, 0.0, base_z - 0.09), bloodshot.v3(p.x + 0.09, 7.3, base_z + 0.09), 1.0)
+        m.push_box(bloodshot.v3(p.x - 0.05, 6.9, p.z - 0.05 * side - 0.4), bloodshot.v3(p.x + 0.05, 7.05, base_z), 1.0)
+        m.push_box(bloodshot.v3(p.x - 0.34, 6.95, p.z - 0.16), bloodshot.v3(p.x + 0.34, 7.15, p.z + 0.16), 1.0)
+    }
+    m
+}
+
+pub fn lamp_heads_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for p in lamp_positions() {
+        m.push_box(bloodshot.v3(p.x - 0.30, 6.9, p.z - 0.13), bloodshot.v3(p.x + 0.30, 6.96, p.z + 0.13), 1.0)
+    }
+    m
+}
+
+/// Track rails crossing the road along Z (two rails 1.44 m apart).
+pub fn rail_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let cx = crossing_x()
+    for dx in [-0.72f32, 0.72] {
+        m.push_box(bloodshot.v3(cx + dx - 0.035, 0.0, -60.0), bloodshot.v3(cx + dx + 0.035, 0.13, 60.0), 1.0)
+    }
+    m
+}
+
+pub fn sleepers_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let cx = crossing_x()
+    let z: f32 = -60.0
+    while z < 60.0 {
+        m.push_box(bloodshot.v3(cx - 1.2, 0.0, z), bloodshot.v3(cx + 1.2, 0.05, z + 0.24), 1.0)
+        z += 0.65
+    }
+    m
+}
+
+/// Crossing posts (both shoulders) and flasher housings.
+pub fn gate_posts_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let cx = crossing_x()
+    for side in [-1.0f32, 1.0] {
+        m.push_box(bloodshot.v3(cx - 0.12, 0.0, 8.6 * side - 0.12), bloodshot.v3(cx + 0.12, 2.6, 8.6 * side + 0.12), 1.0)
+        m.push_box(bloodshot.v3(cx - 0.5, 2.6, 8.6 * side - 0.1), bloodshot.v3(cx + 0.5, 2.75, 8.6 * side + 0.1), 1.0)
+    }
+    m
+}
+
+/// Gate arms: one bar per side, pivoting at the post, reaching toward the road.
+pub fn gate_bars_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    // Bar modeled along -Z from the pivot at local origin, 4.8 m long.
+    m.push_box(bloodshot.v3(-0.045, -0.045, -4.8), bloodshot.v3(0.045, 0.045, 0.0), 1.0)
+    m.push_box(bloodshot.v3(-0.055, -0.055, -4.9), bloodshot.v3(0.055, 0.055, -4.6), 1.0)
+    m
+}
+
+pub fn flasher_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let cx = crossing_x()
+    for side in [-1.0f32, 1.0] {
+        for dx in [-0.16f32, 0.16] {
+            m.push_box(bloodshot.v3(cx + dx - 0.09, 2.85, 8.6 * side - 0.05), bloodshot.v3(cx + dx + 0.09, 3.03, 8.6 * side + 0.05), 1.0)
+        }
+    }
+    m
+}
+
+/// Guardrail along the right shoulder through the drift zone.
+pub fn guardrail_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let d = drift_x()
+    let a = d - 26.0
+    let b = d + 30.0
+    let x = a
+    while x < b {
+        m.push_box(bloodshot.v3(x - 0.06, 0.0, 8.18), bloodshot.v3(x + 0.06, 0.62, 8.3), 1.0)
+        x += 2.0
+    }
+    m.push_box(bloodshot.v3(a, 0.5, 8.14), bloodshot.v3(b, 0.72, 8.34), 1.0)
+    m
+}
+
+pub fn cone_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let d = drift_x() + 6.0
+    for i in 0..6u64 {
+        let x = d - 6.0 + i.to_f32() * 2.4
+        let cone = bloodshot.Mesh3D.lathe([
+            bloodshot.profile3d(0.16, 0.02)
+            bloodshot.profile3d(0.15, 0.06)
+            bloodshot.profile3d(0.055, 0.55)
+            bloodshot.profile3d(0.035, 0.62)
+            bloodshot.profile3d(0.0, 0.63)
+        ], 20u64)
+        m.push_mesh(cone, bloodshot.Transform3D.at(bloodshot.v3(x, 0.0, 4.45)))
+        m.push_box(bloodshot.v3(x - 0.2, 0.0, 4.25), bloodshot.v3(x + 0.2, 0.03, 4.65), 1.0)
+    }
+    m
+}

@@ -1,0 +1,221 @@
+/// Redline — car-chase choreography. Everything here is a pure function of time:
+/// the hero, the hunter, traffic, the train. World time can run slower than film
+/// time (speed-ramp slow motion), so all positions take WORLD seconds.
+namespace bloodshot.redline
+
+/// Deterministic hash noise in [0,1).
+pub fn hash01(i: u64) -> f32 {
+    let z = i.wrapping_mul(0x9E3779B97F4A7C15u64)
+    z = (z ^ (z >> 30u64)).wrapping_mul(0xBF58476D1CE4E5B9u64)
+    z = (z ^ (z >> 27u64)).wrapping_mul(0x94D049BB133111EBu64)
+    z = z ^ (z >> 31u64)
+    (z & 0xFFFFFFu64).to_f32() / 16777216.0
+}
+
+/// Smooth value noise, ~1 Hz per seed unit, in [-1,1]. Used for camera vibration.
+pub fn noise1(t: f32, seed: u64) -> f32 {
+    let i = t.floor().to_u64()
+    let u = t - i.to_f32()
+    let a = hash01(i.wrapping_add(seed)) * 2.0 - 1.0
+    let b = hash01(i.wrapping_add(seed).wrapping_add(1u64)) * 2.0 - 1.0
+    let s = u * u * (3.0 - 2.0 * u)
+    a + (b - a) * s
+}
+
+/// Smooth 0..1 ramp between a and b.
+pub fn ramp01(x: f32, a: f32, b: f32) -> f32 {
+    let u = (x - a) / (b - a)
+    let c = if u < 0.0 { 0.0 } else if u > 1.0 { 1.0 } else { u }
+    c * c * (3.0 - 2.0 * c)
+}
+
+/// ------------------------------------------------------------------
+/// Speed-ramp: film seconds -> world seconds. Slow motion windows sit on
+/// the drift (12.4-13.8s) and the train gap (16.3-18.3s).
+/// ------------------------------------------------------------------
+pub fn world_time(t: f32) -> f32 {
+    if t < 12.0 { t }
+    else if t < 13.4 { 12.0 + 0.38 * (t - 12.0) }
+    else if t < 17.47 { 12.532 + (t - 13.4) }
+    else if t < 19.5 { 16.602 + 0.30 * (t - 17.47) }
+    else { 17.212 + (t - 19.5) }
+}
+
+/// ------------------------------------------------------------------
+/// Hero velocity profile in world seconds (m/s along +X).
+/// Launch at 3.35, cruise ~40, drift brake to ~22, escape ~42.
+/// ------------------------------------------------------------------
+pub fn hero_speed(wt: f32) -> f32 {
+    if wt < 3.35 { 0.0 }
+    else if wt < 4.55 { 34.0 * ramp01(wt, 3.35, 4.55) }
+    else if wt < 8.0 { 34.0 + 6.0 * ramp01(wt, 4.55, 8.0) }
+    else if wt < 12.2 { 40.0 }
+    else if wt < 12.95 { 40.0 - 18.0 * ramp01(wt, 12.2, 12.95) }
+    else if wt < 13.65 { 22.0 }
+    else if wt < 14.6 { 22.0 + 16.0 * ramp01(wt, 13.65, 14.6) }
+    else if wt < 18.6 { 38.0 + 2.0 * ramp01(wt, 14.6, 18.6) }
+    else { 40.0 + 2.0 * ramp01(wt, 18.6, 22.0) }
+}
+
+/// Integral of hero_speed from 0 to wt (m). Ramps are smoothstep, whose
+/// integral over a full window equals the mean of the endpoint speeds.
+pub fn hero_x(wt: f32) -> f32 {
+    let segs: [(f32, f32, f32, f32); 8] = [
+        (0.0, 3.35, 0.0, 0.0)
+        (3.35, 4.55, 0.0, 34.0)
+        (4.55, 8.0, 34.0, 40.0)
+        (8.0, 12.2, 40.0, 40.0)
+        (12.2, 12.95, 40.0, 22.0)
+        (12.95, 13.65, 22.0, 22.0)
+        (13.65, 14.6, 22.0, 38.0)
+        (14.6, 40.0, 38.0, 42.0)
+    ]
+    let x = 0.0
+    for i in 0..8u64 {
+        let (t0, t1, v0, v1) = segs[i.to_u32()]
+        if wt <= t0 { break }
+        let dt = (if wt < t1 { wt } else { t1 }) - t0
+        x += (v0 + v1) * 0.5 * dt
+    }
+    x
+}
+
+/// Longitudinal acceleration (m/s^2), for body pitch and brake lights.
+pub fn hero_accel(wt: f32) -> f32 {
+    let e = 0.02
+    (hero_speed(wt + e) - hero_speed(wt - e)) / (2.0 * e)
+}
+
+pub fn hunter_accel(wt: f32) -> f32 {
+    let e = 0.03
+    (hunter_x(wt + e) - hunter_x(wt - e)) / (2.0 * e)
+}
+
+/// ------------------------------------------------------------------
+/// Hero lane position (z, m). Weaves through traffic, then the drift arc
+/// around the stalled flatbed near drift_x, back to the inner lane.
+/// ------------------------------------------------------------------
+pub fn hero_z(wt: f32) -> f32 {
+    let z = 2.0
+    z = lane_move(wt, z, 8.15, 8.75, 2.0, 5.6)
+    z = lane_move(wt, z, 9.55, 10.25, 5.6, 1.9)
+    z = lane_move(wt, z, 10.8, 11.5, 1.9, 5.6)
+    // Dive to the inside lane past the stalled flatbed; the yaw flourish
+    // below reads as the slide, the wheels stay planted on the tarmac.
+    z = lane_move(wt, z, 11.75, 12.2, 5.6, 1.9)
+    z = lane_move(wt, z, 13.8, 14.35, 1.9, 2.4)
+    z
+}
+
+/// Piecewise lane moves: each (a,b) window blends from the previous value v0 to v1.
+priv fn lane_move(wt: f32, cur: f32, a: f32, b: f32, v0: f32, v1: f32) -> f32 {
+    if wt < a { cur }
+    else if wt < b { v0 + (v1 - v0) * ramp01(wt, a, b) }
+    else { v1 }
+}
+
+/// Hero heading (radians around +Y; 0 = +X).
+pub fn hero_heading(wt: f32) -> f32 {
+    let dz = (hero_z(wt + 0.02) - hero_z(wt - 0.02)) / 0.04
+    let v = hero_speed(wt).max(1.0)
+    let base = std.f32.atan2(dz, v)
+    // Countersteer flourish through the drift.
+    let w = ramp01(wt, 12.35, 12.7) * (1.0 - ramp01(wt, 13.35, 13.6))
+    base + w * std.f32.sin((wt - 12.35) * 4.2) * 0.55
+}
+
+/// Front-wheel steer angle (radians).
+pub fn hero_steer(wt: f32) -> f32 {
+    let dz = (hero_z(wt + 0.03) - hero_z(wt - 0.03)) / 0.06
+    let v = hero_speed(wt).max(4.0)
+    let ack = std.f32.atan2(dz * 2.6, v)
+    let w = ramp01(wt, 12.35, 12.7) * (1.0 - ramp01(wt, 13.35, 13.65))
+    ack + w * 0.5
+}
+
+/// ------------------------------------------------------------------
+/// The hunter (pursuer). Glued to the hero's bumper, then cuts inside on
+/// the drift and pays for it against the guardrail. Falls back at the train.
+/// ------------------------------------------------------------------
+pub fn hunter_x(wt: f32) -> f32 {
+    let lag = 6.5 + 2.5 * ramp01(wt, 3.3, 4.6) - 3.5 * ramp01(wt, 12.9, 13.6)
+    if wt < 15.4 { hero_x(wt) - lag }
+    else if wt < 18.9 { hero_x(wt) - lag - 10.0 * ramp01(wt, 16.6, 18.9) }
+    else { hero_x(wt) - lag - 10.0 - 24.0 * ramp01(wt, 18.9, 21.0) }
+}
+
+pub fn hunter_z(wt: f32) -> f32 {
+    let z = 4.2
+    z = lane_move(wt, z, 8.6, 9.4, 4.2, 1.9)
+    z = lane_move(wt, z, 10.0, 10.7, 1.9, 4.6)
+    z = lane_move(wt, z, 11.2, 11.9, 4.6, 2.4)
+    // Dive to the inside of the drift, then scrape along the guardrail.
+    z = lane_move(wt, z, 12.5, 13.2, 2.4, 6.9)
+    z = lane_move(wt, z, 14.35, 15.1, 6.9, 2.0)
+    z
+}
+
+pub fn hunter_heading(wt: f32) -> f32 {
+    let dz = (hunter_z(wt + 0.02) - hunter_z(wt - 0.02)) / 0.04
+    let v = hero_speed(wt).max(6.0)
+    let h = std.f32.atan2(dz, v)
+    // Skew sideways along the rail while scraping.
+    let w = ramp01(wt, 13.25, 13.5) * (1.0 - ramp01(wt, 14.1, 14.35))
+    h + w * 0.34
+}
+
+/// Spark scrape interval on the guardrail (world seconds).
+pub const SCRAPE_A: f32 = 13.28
+pub const SCRAPE_B: f32 = 14.32
+
+/// ------------------------------------------------------------------
+/// Traffic. Lane z (sign = travel direction), cruise speed, x at world 0.
+/// ------------------------------------------------------------------
+pub struct TrafficCar {
+    pub z: f32
+    pub v: f32
+    pub x0: f32
+    pub body: u32
+}
+
+/// Fixed traffic plan; the hero weaves around cars 1-4 in the gauntlet.
+pub fn traffic() -> Vec<TrafficCar> {
+    let t: Vec<TrafficCar> = Vec.new()
+    t.push(TrafficCar { z: 1.9, v: 17.0, x0: 199.0, body: 0u32 })   // pass @9.2, hero outside
+    t.push(TrafficCar { z: 5.6, v: 15.0, x0: 250.0, body: 1u32 })   // pass @10.1, hero inside
+    t.push(TrafficCar { z: 1.9, v: 16.0, x0: 283.0, body: 2u32 })   // pass @11.9, hero outside
+    t.push(TrafficCar { z: -1.9, v: -18.0, x0: 430.0, body: 2u32 }) // oncoming whoosh @8.6
+    t.push(TrafficCar { z: -5.6, v: -20.0, x0: 470.0, body: 0u32 }) // oncoming @8.5
+    t.push(TrafficCar { z: 1.9, v: 17.0, x0: 640.0, body: 1u32 })    // far background
+    t.push(TrafficCar { z: 5.6, v: 16.5, x0: 700.0, body: 2u32 })
+    t.push(TrafficCar { z: -1.9, v: -17.0, x0: 700.0, body: 0u32 })
+    t.push(TrafficCar { z: -5.6, v: -21.0, x0: 800.0, body: 1u32 })
+    t.push(TrafficCar { z: 5.6, v: 18.0, x0: 740.0, body: 2u32 })    // ahead of the escape
+    t
+}
+
+pub fn traffic_x(c: TrafficCar, wt: f32) -> f32 { c.x0 + c.v * wt }
+
+/// ------------------------------------------------------------------
+/// The train. Front crosses the road around world 10.2s; the tail clears
+/// just as the hero threads the gap at world 17.05s (F&F1, Terminal Way).
+/// ------------------------------------------------------------------
+pub const TRAIN_SPEED: f32 = 26.0
+
+/// Head z of the train in world seconds (+ = toward the right shoulder).
+pub fn train_head_z(wt: f32) -> f32 { -257.8 + TRAIN_SPEED * wt }
+
+pub fn train_tail_z(wt: f32) -> f32 { train_head_z(wt) - 178.0 }
+
+/// Is any part of the train on the road at this world time?
+pub fn train_on_road(wt: f32) -> bool {
+    train_head_z(wt) > -8.0 && train_tail_z(wt) < 8.0
+}
+
+/// Landmark x positions derived from the motion itself.
+pub fn drift_x() -> f32 { hero_x(12.9) }
+
+pub fn crossing_x() -> f32 { hero_x(17.05) + 0.5 }
+
+/// Wheel spin angle from distance (radians).
+pub fn wheel_angle(dist: f32) -> f32 { -(dist / 0.34) }
