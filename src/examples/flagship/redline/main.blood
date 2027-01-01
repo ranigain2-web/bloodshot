@@ -397,7 +397,8 @@ impl bloodshot.Painter for Redline {
             if sparks.data.len() > 0 { stage.scene3d.sphere_cloud(sparks, bloodshot.Transform3D {}, p.spark) }
 
             stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
-                agx_ocio: true, log_contrast: 1.20, exposure_ev: 0.15
+                agx_ocio: true, log_contrast: 1.20
+                exposure_ev: 0.15 - 9.0 * ramp01(t, 23.35, 23.95)
                 bloom_threshold: 1.05, bloom_intensity: 0.14, bloom_radius_px: 18.0
                 halation_intensity: 0.35, halation_threshold: 0.85
                 ca_px: 1.2, anamorphic_stretch: 0.25
