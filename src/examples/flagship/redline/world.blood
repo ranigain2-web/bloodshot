@@ -10,6 +10,7 @@ pub struct World {
     pub marks_yellow: bloodshot.MeshId
     pub buildings: bloodshot.MeshId
     pub windows_lit: bloodshot.MeshId
+    pub lobbies: bloodshot.MeshId
     pub windows_cool: bloodshot.MeshId
     pub windows_dim: bloodshot.MeshId
     pub windows_dark: bloodshot.MeshId
@@ -45,7 +46,7 @@ pub fn build_world(mut g: bloodshot.Geometry3D) -> World fails { bloodshot.Error
     let sidewalk = g.add(sidewalk_mesh())
     let marks_white = g.add(white_marks())
     let marks_yellow = g.add(yellow_marks())
-    let (buildings, windows_lit, windows_cool, windows_dim, windows_dark) = city_blocks(mut g)?
+    let (buildings, windows_lit, lobbies, windows_cool, windows_dim, windows_dark) = city_blocks(mut g)?
     let signs = g.add(neon_signs())
     let lamp_poles = g.add(lamp_poles_mesh())
     let lamp_heads = g.add(lamp_heads_mesh())
@@ -58,7 +59,7 @@ pub fn build_world(mut g: bloodshot.Geometry3D) -> World fails { bloodshot.Error
     let flatbed = g.add(flatbed())
     let cones = g.add(cone_mesh())
     World {
-        road, sidewalk, marks_white, marks_yellow, buildings, windows_lit, windows_cool, windows_dim, windows_dark,
+        road, sidewalk, marks_white, marks_yellow, buildings, windows_lit, lobbies, windows_cool, windows_dim, windows_dark,
         signs, lamp_poles, lamp_heads, rail, sleepers, gate_posts, gate_bars,
         flasher_housings, guardrail, flatbed, cones, lamps: lamp_positions()
     }
@@ -100,9 +101,10 @@ pub fn yellow_marks() -> bloodshot.Mesh3D {
 /// The rail corridor keeps a gap around the crossing.
 /// ------------------------------------------------------------------
 pub fn city_blocks(mut g: bloodshot.Geometry3D)
-    -> (bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId) fails { bloodshot.Error } {
+    -> (bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId, bloodshot.MeshId) fails { bloodshot.Error } {
     let boxes = bloodshot.Mesh3D {}
     let lit = bloodshot.Mesh3D {}
+    let lobby = bloodshot.Mesh3D {}
     let cool = bloodshot.Mesh3D {}
     let dim = bloodshot.Mesh3D {}
     let dark = bloodshot.Mesh3D {}
@@ -136,7 +138,7 @@ pub fn city_blocks(mut g: bloodshot.Geometry3D)
                     bloodshot.UV3D { u: 0.0, v: 0.0 }, bloodshot.UV3D { u: 1.0, v: 0.0 }
                     bloodshot.UV3D { u: 1.0, v: 1.0 }, bloodshot.UV3D { u: 0.0, v: 1.0 }
                 ]
-                lit.push_quad_uv(lc, lu, n0)
+                lobby.push_quad_uv(lc, lu, n0)
                 // Windows on the road-facing wall.
                 let zw = (11.0 - 0.06) * side
                 let wy = 3.2
@@ -176,10 +178,11 @@ pub fn city_blocks(mut g: bloodshot.Geometry3D)
     }
     let b = g.add(boxes)
     let l = g.add(lit)
+    let lb = g.add(lobby)
     let c = g.add(cool)
     let dm = g.add(dim)
     let d = g.add(dark)
-    (b, l, c, dm, d)
+    (b, l, lb, c, dm, d)
 }
 
 /// A handful of neon signs on the facades (magenta, cyan, amber quads).

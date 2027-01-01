@@ -48,6 +48,7 @@ pub struct Paints {
     pub marks_yellow: bloodshot.Material3D
     pub building: bloodshot.Material3D
     pub win_lit: bloodshot.Material3D
+    pub lobby: bloodshot.Material3D
     pub win_cool: bloodshot.Material3D
     pub win_dim: bloodshot.Material3D
     pub win_dark: bloodshot.Material3D
@@ -88,7 +89,8 @@ pub fn paints() -> Paints {
         marks_white: bloodshot.Material3D { albedo: v(0.50, 0.50, 0.46), roughness: 0.4, wetness: 0.3 }
         marks_yellow: bloodshot.Material3D { albedo: v(0.62, 0.45, 0.10), roughness: 0.35, wetness: 0.3 }
         building: bloodshot.Material3D { albedo: v(0.05, 0.052, 0.058), roughness: 0.75 }
-        win_lit: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(1.0, 0.70, 0.38).mul(4.5) }
+        win_lit: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(1.0, 0.70, 0.38).mul(3.8) }
+        lobby: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(1.0, 0.78, 0.50).mul(2.4) }
         win_cool: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(0.55, 0.70, 1.0).mul(2.4) }
         win_dim: bloodshot.Material3D { albedo: v(0.02, 0.02, 0.03), emission: v(1.0, 0.72, 0.42).mul(1.3) }
         win_dark: bloodshot.Material3D { albedo: v(0.03, 0.035, 0.045), roughness: 0.15, metallic: 0.2 }
@@ -351,6 +353,7 @@ impl bloodshot.Painter for Redline {
             stage.scene3d.instance(w.marks_yellow, road_t, p.marks_yellow)
             stage.scene3d.instance(w.buildings, road_t, p.building)
             stage.scene3d.instance(w.windows_lit, road_t, p.win_lit)
+            stage.scene3d.instance(w.lobbies, road_t, p.lobby)
             stage.scene3d.instance(w.windows_cool, road_t, p.win_cool)
             stage.scene3d.instance(w.windows_dim, road_t, p.win_dim)
             stage.scene3d.instance(w.windows_dark, road_t, p.win_dark)
