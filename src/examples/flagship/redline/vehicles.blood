@@ -5,41 +5,58 @@ namespace bloodshot.redline
 
 /// Side profile of the hero (x = length, y = height, metres). +X is forward.
 /// Wheel arches are part of the outer contour so the tires sit in real wells.
-pub fn hero_profile() -> [bloodshot.Point2; 17] { muscle_profile(4.6, 1.34, 1.9) }
+pub fn hero_profile() -> [bloodshot.Point2; 32] { muscle_profile(4.6, 1.34, 1.9) }
 
 /// Generic muscle-car profile: length, roof height, body height factor.
-pub fn muscle_profile(len: f32, roof: f32, shoulder: f32) -> [bloodshot.Point2; 17] {
+/// Denser points along the hood, windshield and roof so the extrusion reads
+/// as curves, not facets; wheel arches are five-point arcs.
+pub fn muscle_profile(len: f32, roof: f32, shoulder: f32) -> [bloodshot.Point2; 32] {
     let hx = len * 0.5
     let w1 = hx - 1.0        // front arch center
-    let w2 = -hx + 1.0       // rear arch center
-    let ar = 0.46            // arch radius
+    let w2 = -hx + 1.0        // rear arch center
+    let ar = 0.46             // arch radius
     let belt = 0.78           // belt line
     let nose = 0.62
     [
         bloodshot.pt2(hx, 0.20)
+        bloodshot.pt2(hx, 0.44)
         bloodshot.pt2(hx, nose)
+        bloodshot.pt2(hx - 0.06, belt - 0.04)
         bloodshot.pt2(hx - 0.12, belt)
+        bloodshot.pt2(hx - 0.55, belt + 0.06)
         bloodshot.pt2(hx - 1.05, belt + 0.10)
+        bloodshot.pt2(hx - 1.22, belt + 0.13)
         bloodshot.pt2(hx - 1.35, belt + 0.14)
+        bloodshot.pt2(w1 + ar + 0.10, 0.56)
         bloodshot.pt2(w1 + ar, 0.62)
-        bloodshot.pt2(w1, 0.72)
+        bloodshot.pt2(w1 + ar * 0.62, 0.72)
+        bloodshot.pt2(w1, 0.75)
+        bloodshot.pt2(w1 - ar * 0.62, 0.72)
         bloodshot.pt2(w1 - ar, 0.62)
+        bloodshot.pt2(w1 - ar - 0.10, 0.56)
         bloodshot.pt2(w1 - ar - 0.02, 0.20)
         bloodshot.pt2(w2 + ar + 0.02, 0.20)
+        bloodshot.pt2(w2 + ar + 0.10, 0.56)
         bloodshot.pt2(w2 + ar, 0.62)
-        bloodshot.pt2(w2, 0.72)
+        bloodshot.pt2(w2 + ar * 0.62, 0.72)
+        bloodshot.pt2(w2, 0.75)
+        bloodshot.pt2(w2 - ar * 0.62, 0.72)
         bloodshot.pt2(w2 - ar, 0.62)
+        bloodshot.pt2(w2 - ar - 0.10, 0.56)
         bloodshot.pt2(-hx + 1.35, belt + 0.12)
+        bloodshot.pt2(-hx + 0.9, belt + 0.10)
         bloodshot.pt2(-hx + 0.1, belt + 0.02)
+        bloodshot.pt2(-hx, 0.52)
         bloodshot.pt2(-hx, 0.36)
         bloodshot.pt2(-hx, 0.20)
+        bloodshot.pt2(-hx + 0.02, 0.20)
     ]
 }
 
 /// Hero body mesh: extruded profile, beveled edges, 1.9 m wide.
 pub fn hero_body() -> bloodshot.Mesh3D {
     bloodshot.Mesh3D.extrude_polygon(hero_profile(), [], bloodshot.ExtrudeOptions {
-        depth: 1.9, bevel: 0.055, bevel_segments: 3u32, centered: true
+        depth: 1.9, bevel: 0.075, bevel_segments: 5u32, centered: true
     })
 }
 
@@ -92,8 +109,50 @@ pub fn tire() -> bloodshot.Mesh3D {
     ], 48u64)
 }
 
-/// Wheel rim: deep-dish disc with a metallic finish.
-pub fn rim() -> bloodshot.Mesh3D { bloodshot.Mesh3D.cylinder(0.205, 0.26, 24u64, true) }
+/// Wheel rim: hub + six spokes + outer lip, so it reads as a real wheel.
+pub fn rim() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_mesh(bloodshot.Mesh3D.cylinder(0.062, 0.26, 16u64, true), bloodshot.Transform3D {})
+    for k in 0..6u64 {
+        let a = k.to_f32() * std.f32.TAU / 6.0
+        let spoke = bloodshot.Mesh3D.cylinder(0.026, 0.15, 8u64, true)
+        let pose = bloodshot.Transform3D {}
+            .rotated_about(bloodshot.v3(0.0, 1.0, 0.0), a)
+            .compose(bloodshot.Transform3D.at(bloodshot.v3(0.0, 0.0, 0.128)).pitch(std.f32.PI * 0.5))
+        m.push_mesh(spoke, pose)
+    }
+    m.push_mesh(bloodshot.Mesh3D.lathe([
+        bloodshot.profile3d(0.185, 0.125)
+        bloodshot.profile3d(0.205, 0.125)
+        bloodshot.profile3d(0.205, 0.095)
+        bloodshot.profile3d(0.185, 0.095)
+        bloodshot.profile3d(0.185, 0.125)
+    ], 24u64), bloodshot.Transform3D {})
+    m
+}
+
+/// Recessed lamp housings: dark surrounds so the emissive lamps sit in sockets.
+pub fn lamp_housings() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for z in [-0.58f32, 0.58] {
+        m.push_box(bloodshot.v3(2.18, 0.48, z - 0.19), bloodshot.v3(2.33, 0.70, z + 0.19), 1.0)
+        m.push_box(bloodshot.v3(-2.33, 0.48, z - 0.21), bloodshot.v3(-2.20, 0.70, z + 0.21), 1.0)
+    }
+    m
+}
+
+/// Grille, front air dam and side mirrors (dark trim).
+pub fn car_trim() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_box(bloodshot.v3(2.24, 0.40, -0.42), bloodshot.v3(2.31, 0.60, 0.42), 1.0)
+    m.push_box(bloodshot.v3(2.20, 0.20, -0.90), bloodshot.v3(2.32, 0.34, 0.90), 1.0)
+    m.push_box(bloodshot.v3(-2.32, 0.20, -0.90), bloodshot.v3(-2.20, 0.34, 0.90), 1.0)
+    for z in [-1.02f32, 1.02] {
+        m.push_box(bloodshot.v3(0.78, 1.02, z - 0.09), bloodshot.v3(0.92, 1.14, z + 0.09), 1.0)
+        m.push_box(bloodshot.v3(0.86, 0.96, z - 0.03), bloodshot.v3(0.94, 1.04, z + 0.03), 1.0)
+    }
+    m
+}
 
 /// Headlight housings (emissive white at night).
 /// Taillight housings (emissive red; brakes double the emission).
@@ -207,7 +266,7 @@ pub fn hunter_profile() -> [bloodshot.Point2; 16] {
 
 pub fn hunter_body() -> bloodshot.Mesh3D {
     bloodshot.Mesh3D.extrude_polygon(hunter_profile(), [], bloodshot.ExtrudeOptions {
-        depth: 2.02, bevel: 0.06, bevel_segments: 3u32, centered: true
+        depth: 2.02, bevel: 0.08, bevel_segments: 5u32, centered: true
     })
 }
 

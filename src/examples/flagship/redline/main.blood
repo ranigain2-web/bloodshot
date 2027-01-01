@@ -13,6 +13,8 @@ pub struct CarKit {
     pub head: bloodshot.MeshId
     pub tail: bloodshot.MeshId
     pub glow: bloodshot.MeshId
+    pub housings: bloodshot.MeshId
+    pub trim: bloodshot.MeshId
     pub wheel_x: f32
     pub wheel_z: f32
     pub wheel_r: f32
@@ -163,6 +165,8 @@ pub fn build_rig() -> (Redline, bloodshot.Geometry3D) needs { std.sys.Stdio } fa
         head: add_checked("head_lights", mut g, head_lights())
         tail: add_checked("tail_lights", mut g, tail_lights())
         glow: add_checked("underglow", mut g, underglow_bar())
+        housings: add_checked("housings", mut g, lamp_housings())
+        trim: add_checked("trim", mut g, car_trim())
         wheel_x: 1.45, wheel_z: 0.83, wheel_r: 0.34
         front_x: 1.45, rear_x: -1.45
     }
@@ -175,6 +179,8 @@ pub fn build_rig() -> (Redline, bloodshot.Geometry3D) needs { std.sys.Stdio } fa
         head: add_checked("head2", mut g, head_lights())
         tail: add_checked("tail2", mut g, tail_lights())
         glow: add_checked("glow2", mut g, underglow_bar())
+        housings: add_checked("housings2", mut g, lamp_housings())
+        trim: add_checked("trim2", mut g, car_trim())
         wheel_x: 1.40, wheel_z: 0.85, wheel_r: 0.36
         front_x: 1.40, rear_x: -1.40
     }
@@ -508,6 +514,8 @@ pub fn draw_car(
             s.moving_instance(kit.rim, wpose, wclose, p.rim)
         }
     }
+    s.moving_instance(kit.housings, pose, close, p.shadow)
+    s.moving_instance(kit.trim, pose, close, p.pole)
     let head_mat = if is_hero {
         let ign = ramp01(wt, 2.18, 2.28)
         bloodshot.Material3D { emission: v(1.0, 0.97, 0.90).mul(0.4 + 26.0 * ign), ..p.head.clone() }
