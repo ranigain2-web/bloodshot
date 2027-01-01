@@ -1,0 +1,12 @@
+name: probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  blacksmith:
+    runs-on: blacksmith-ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - run: |
+          echo "runner: $RUNNER_NAME"; nproc; free -g | head -2; uname -a
