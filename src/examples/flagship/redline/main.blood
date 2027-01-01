@@ -98,7 +98,7 @@ pub fn paints() -> Paints {
         post: bloodshot.Material3D { albedo: v(0.55, 0.55, 0.56), roughness: 0.6 }
         gate_bar: bloodshot.Material3D { albedo: v(0.55, 0.06, 0.05), roughness: 0.5 }
         guardrail: bloodshot.Material3D { albedo: v(0.45, 0.46, 0.47), roughness: 0.35, metallic: 0.75 }
-        flatbed: bloodshot.Material3D { albedo: v(0.12, 0.13, 0.15), roughness: 0.5 }
+        flatbed: bloodshot.Material3D { albedo: v(0.06, 0.065, 0.075), roughness: 0.55 }
         cone: bloodshot.Material3D { albedo: v(0.70, 0.25, 0.03), roughness: 0.6 }
         hero_paint: bloodshot.Material3D {
             albedo: v(0.050, 0.050, 0.055), roughness: 0.42
@@ -284,6 +284,16 @@ impl bloodshot.Painter for Redline {
                 intensity: v(48.0, 55.0, 70.0).mul(key_scale)
                 softening2: 2.0, radius: 0.5
             })
+            // --- the hero's lamps wash the wagon wall as it threads the gap ---
+            if wt > 15.2 && wt < 17.6 {
+                let wash = bloodshot.Spot3D {
+                    center: v(hero_x(wt) + 1.5, 1.4, hero_z(wt) * 0.5)
+                    aim: v(crossing_x(), 2.2, 11.0)
+                    width: 1.2, height: 0.8
+                    inner_deg: 22.0, outer_deg: 50.0
+                }
+                stage.scene3d.spot(w.rail, wash.irradiance_at_aim(v(7.0, 6.6, 5.8)))
+            }
             // --- yard flood over the crossing, like a real rail junction ---
             let flood = bloodshot.Spot3D {
                 center: v(crossing_x(), 10.0, 6.0)
